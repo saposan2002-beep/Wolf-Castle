@@ -1,4 +1,5 @@
 
+
 name: Unpack Wolf Castle
 
 on:
@@ -13,7 +14,6 @@ permissions:
 jobs:
   unpack:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,7 +27,6 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d extracted
-          echo "Extracted files:"
           find extracted -maxdepth 5 -type f | head -100
 
       - name: Upload extracted files
