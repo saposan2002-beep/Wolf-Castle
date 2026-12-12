@@ -1,0 +1,36 @@
+
+name: Unpack Wolf Castle
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify ZIP
+        run: |
+          ls -lah
+          test -f wolvesville-voice-integration-v0.1.2-github-actions.zip
+
+      - name: Extract ZIP
+        run: |
+          mkdir -p extracted
+          unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d extracted
+          find extracted -maxdepth 5 -type f | head -100
+
+      - name: Upload extracted files
+        uses: actions/upload-artifact@v4
+        with:
+          name: wolf-castle-extracted
+          path: extracted/
+          if-no-files-found: error
