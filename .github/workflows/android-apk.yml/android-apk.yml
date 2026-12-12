@@ -1,1 +1,24 @@
 
+
+name: Unpack Wolf Castle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          mkdir extracted
+          unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d extracted
+          find extracted -maxdepth 4 -type f | head -100
+
+      - name: Upload extracted files
+        uses: actions/upload-artifact@v4
+        with:
+          name: wolf-castle-extracted
+          path: extracted/
