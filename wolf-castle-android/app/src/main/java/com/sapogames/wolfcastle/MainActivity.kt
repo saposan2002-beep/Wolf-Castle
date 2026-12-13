@@ -352,12 +352,17 @@ private fun RoomsPreview(message: String, setMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun FriendsPreview() {\n    var notice by remember { mutableStateOf("") }
+private fun FriendsPreview() {
+    var notice by remember { mutableStateOf("") }
     Text("الأصدقاء", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text("كوّن مجموعتك وادعُ أصدقاءك إلى الغرف.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(18.dp))
-    OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Border)) {
+    OutlinedButton(onClick = { notice = "إضافة الأصدقاء ستُفعّل بعد ربط نظام الحسابات والخادم." }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Border)) {
         Text("＋  إضافة صديق (قريباً)", color = TextPrimary)
+    }
+    if (notice.isNotBlank()) {
+        Spacer(Modifier.height(8.dp))
+        Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
     Spacer(Modifier.height(20.dp))
     EmptyState("لا توجد بيانات أصدقاء بعد", "ستظهر طلبات الصداقة والأصدقاء المتصلون هنا بعد ربط النظام.")
@@ -365,28 +370,136 @@ private fun FriendsPreview() {\n    var notice by remember { mutableStateOf("") 
 
 @Composable
 private fun ProfilePreview() {
+    var playerName by remember { mutableStateOf("لاعب جديد") }
+    var bio by remember { mutableStateOf("أهلاً بك في عالمي!") }
+    var selectedFrame by remember { mutableStateOf("هالة بنفسجية") }
+    var selectedCover by remember { mutableStateOf("قلعة الليل") }
+    var selectedTitle by remember { mutableStateOf("رحّالة جديد") }
+    var status by remember { mutableStateOf("") }
+
     Text("ملفي الشخصي", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Text("اصنع هويتك داخل القلعة", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(16.dp))
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(modifier = Modifier.size(82.dp), shape = RoundedCornerShape(28.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(1.dp, Violet)) {
-                Box(contentAlignment = Alignment.Center) { Text("狼", color = TextPrimary, fontSize = 38.sp) }
+        Column(Modifier.padding(18.dp)) {
+            Box(
+                Modifier.fillMaxWidth().height(112.dp).background(
+                    Brush.linearGradient(listOf(Color(0xFF33265B), Color(0xFF172B4B), Color(0xFF10182A))),
+                    RoundedCornerShape(16.dp)
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("♜  WOLF CASTLE  ♜", color = Color(0xFFD8CCFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(selectedCover, color = TextSecondary, fontSize = 10.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(modifier = Modifier.size(76.dp), shape = RoundedCornerShape(25.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(2.dp, if (selectedFrame == "هالة بنفسجية") Violet else Blue)) {
+                    Box(contentAlignment = Alignment.Center) { Text("狼", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(playerName, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("معرّف اللاعب: يُنشأ عند التسجيل", color = TextSecondary, fontSize = 10.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("「$selectedTitle」", color = Color(0xFFC3B3FF), fontSize = 11.sp)
+                }
             }
             Spacer(Modifier.height(12.dp))
-            Text("لاعب جديد", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("معرّف اللاعب: سيُنشأ عند التسجيل", color = TextSecondary, fontSize = 11.sp)
+            Text(bio, color = TextSecondary, fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ProfileStat("المستوى", "1")
                 ProfileStat("المباريات", "0")
                 ProfileStat("الانتصارات", "0")
+                ProfileStat("الخبرة", "0 XP")
             }
         }
     }
-    Spacer(Modifier.height(18.dp))
-    Text("التخصيص", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+    Spacer(Modifier.height(20.dp))
+    Text("تعديل الهوية", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    Spacer(Modifier.height(9.dp))
+    Text("اسم اللاعب", color = TextSecondary, fontSize = 12.sp)
+    OutlinedTextField(
+        value = playerName, onValueChange = { playerName = it; status = "" },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        placeholder = { Text("اكتب اسمك") }, shape = RoundedCornerShape(13.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+            focusedBorderColor = Violet, unfocusedBorderColor = Border,
+            focusedContainerColor = Night900, unfocusedContainerColor = Night900
+        )
+    )
+    Spacer(Modifier.height(10.dp))
+    Text("نبذة قصيرة", color = TextSecondary, fontSize = 12.sp)
+    OutlinedTextField(
+        value = bio, onValueChange = { if (it.length <= 90) bio = it; status = "" },
+        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3,
+        placeholder = { Text("اكتب نبذة عن نفسك") }, shape = RoundedCornerShape(13.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+            focusedBorderColor = Violet, unfocusedBorderColor = Border,
+            focusedContainerColor = Night900, unfocusedContainerColor = Night900
+        )
+    )
+    Spacer(Modifier.height(16.dp))
+    ProfileChoiceSection("إطار الصورة", listOf("هالة بنفسجية", "إطار أزرق"), selectedFrame) { selectedFrame = it; status = "تم تغيير معاينة الإطار." }
+    Spacer(Modifier.height(13.dp))
+    ProfileChoiceSection("غلاف الملف", listOf("قلعة الليل", "الغابة الضبابية"), selectedCover) { selectedCover = it; status = "تم تغيير معاينة الغلاف." }
+    Spacer(Modifier.height(13.dp))
+    ProfileChoiceSection("اللقب", listOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال"), selectedTitle) { selectedTitle = it; status = "تم اختيار اللقب للمعاينة." }
+    Spacer(Modifier.height(14.dp))
+    Button(
+        onClick = { status = "تم حفظ التغييرات في هذه المعاينة فقط؛ الحفظ الدائم يحتاج ربط Supabase." },
+        modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet),
+        shape = RoundedCornerShape(14.dp)
+    ) { Text("حفظ التخصيص") }
+    if (status.isNotBlank()) {
+        Spacer(Modifier.height(9.dp))
+        Text(status, color = Color(0xFFFFD38A), fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(16.dp))
+    Text("الشارات والإنجازات", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     Spacer(Modifier.height(8.dp))
-    Text("الصورة والإطار والغلاف والألقاب والشارات ستكون قابلة للتخصيص دون منح أفضلية في اللعب.", color = TextSecondary, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AchievementTile("🌙", "أول ليلة", Modifier.weight(1f))
+        AchievementTile("🛡", "حارس", Modifier.weight(1f))
+        AchievementTile("★", "مستكشف", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("العناصر المعروضة تجريبية، ولا تمنح أي أفضلية داخل المباراة.", color = TextSecondary, fontSize = 10.sp)
+}
+
+@Composable
+private fun ProfileChoiceSection(heading: String, choices: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Text(heading, color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(7.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        choices.forEach { choice ->
+            FilterChip(
+                selected = selected == choice, onClick = { onSelect(choice) },
+                label = { Text(choice, fontSize = 10.sp) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Violet.copy(alpha = .3f),
+                    selectedLabelColor = TextPrimary, labelColor = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun AchievementTile(symbol: String, title: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(14.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+        Column(Modifier.padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(symbol, fontSize = 22.sp, color = Color(0xFFD7C7FF))
+            Spacer(Modifier.height(5.dp))
+            Text(title, color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
+        }
+    }
 }
 
 @Composable
