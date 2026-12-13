@@ -33,7 +33,7 @@ internal fun RoleSpecialActions(
     profiles: Map<String, SocialPlayer>,
     onResult: (String) -> Unit
 ) {
-    if (phase != "night" || role !in setOf("witch", "white_wolf", "arsonist", "cupid", "little_girl", "medium")) return
+    if (phase != "night" || role == null || role !in setOf("witch", "white_wolf", "arsonist", "cupid", "little_girl", "medium")) return
 
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
@@ -151,7 +151,7 @@ internal fun RoleSpecialActions(
                             val detected = result["detected"]?.toString()?.toBooleanStrictOrNull()
                             if (detected == true) "تم كشف تجسسك هذه الليلة." else {
                                 val wolfId = result["wolf_id"]?.toString()?.trim('"')
-                                val wolfName = profiles[wolfId]?.displayName
+                                val wolfName = wolfId?.let { profiles[it]?.displayName }
                                 if (wolfName != null) "نجح التجسس. المستذئب الذي اكتشفته: $wolfName."
                                 else "نجح التجسس، لكن لم تتوفر بيانات اسم اللاعب."
                             }
