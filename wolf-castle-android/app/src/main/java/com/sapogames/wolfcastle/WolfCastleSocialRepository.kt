@@ -73,6 +73,19 @@ data class RoomMemberRow(
 )
 
 @Serializable
+private data class RoomSetupParams(
+    @SerialName("p_room") val roomId: String,
+    @SerialName("p_random") val randomMode: Boolean,
+    @SerialName("p_counts") val counts: JsonObject
+)
+
+@Serializable
+private data class RoomSetupCheckParams(
+    @SerialName("p_room") val roomId: String,
+    @SerialName("p_for_start") val forStart: Boolean = false
+)
+
+@Serializable
 private data class RoomReadyParams(
     @SerialName("p_room_id") val roomId: String,
     @SerialName("p_ready") val ready: Boolean
@@ -210,6 +223,21 @@ class WolfCastleSocialRepository {
         return client.from("room_members").select {
             filter { eq("room_id", roomId) }
         }.decodeList<RoomMemberRow>().sortedBy { it.seatNo ?: Int.MAX_VALUE }
+    }
+
+    suspend fun loadRoomSetup(roomId: String): JsonObject {
+        requireSignedIn()
+        return client.postgrest.rpc("get_room_setup", RoomIdParams(roomId)).decodeAs<JsonObject>()
+    }
+
+    suspend fun saveRoomSetup(roomId: String, randomMode: Boolean, counts: JsonObject): JsonObject {
+        requireSignedIn()
+        return client.postgrest.rpc("save_room_setup", RoomSetupParams(roomId, randomMode, counts)).decodeAs<JsonObject>()
+    }
+
+    suspend fun checkRoomSetup(roomId: String, forStart: Boolean = false): JsonObject {
+        requireSignedIn()
+        return client.postgrest.rpc("check_room_setup", RoomSetupCheckParams(roomId, forStart)).decodeAs<JsonObject>()
     }
 
     suspend fun startGame(roomId: String): String {
