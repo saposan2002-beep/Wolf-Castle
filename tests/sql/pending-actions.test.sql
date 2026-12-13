@@ -599,3 +599,51 @@ end
 $action_lock_assertions$;
 
 select 'pending action SQL tests passed' as result;
+
+
+-- Room setup saves serialize with start_game on the same rooms row.
+insert into public.rooms(id,host_id,status)
+values('d4000000-0000-4000-8000-000000000004',
+       'd1000000-0000-4000-8000-000000000001','waiting')
+on conflict(id) do update set host_id=excluded.host_id,status='waiting';
+
+do $room_setup_serialization$
+declare fn text; failed boolean; result jsonb;
+begin
+  select pg_get_functiondef('public.save_room_setup(uuid,boolean,jsonb)'::regprocedure) into fn;
+  if position('FOR UPDATE' in upper(fn))=0
+     or position('FOR UPDATE' in upper(fn))>position('هذه الصفحة لسيد الغرفة فقط' in fn) then
+    raise exception 'save_room_setup must lock the room row before checking owner/status';
+  end if;
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+  result:=public.save_room_setup(
+    'd4000000-0000-4000-8000-000000000004',false,'{}'::jsonb
+  );
+  if result->>'random_mode'<>'false' then
+    raise exception 'host should be able to save setup while room is waiting';
+  end if;
+  reset role;
+
+  update public.rooms set status='playing'
+  where id='d4000000-0000-4000-8000-000000000004';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+  failed:=false;
+  begin
+    perform public.save_room_setup(
+      'd4000000-0000-4000-8000-000000000004',true,'{}'::jsonb
+    );
+  exception when others then
+    failed:=position('هذه الصفحة لسيد الغرفة فقط' in sqlerrm)>0;
+    if not failed then raise; end if;
+  end;
+  if not failed then
+    raise exception 'room setup changes must be rejected once the game has started';
+  end if;
+end
+$room_setup_serialization$;
+
+reset role;
