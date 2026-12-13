@@ -431,7 +431,7 @@ reset role;
 -- Pending shot/revenge windows expire, reject late clicks, and resume the saved phase once.
 insert into public.game_sessions(id,room_id,phase,round_no,phase_ends_at,next_phase) values
 ('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','night',1,now()-interval '1 second','day'),
-('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()-interval '1 second','night'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()-interval '1 second',null),
 ('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()+interval '1 minute','night');
 
 insert into public.session_players(session_id,user_id,alive) values
@@ -530,6 +530,9 @@ begin
   end if;
   if exists(select 1 from public.pending_actions where session_id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1' and not resolved) then
     raise exception 'vote-phase pending action should be expired';
+  end if;
+  if (select count(*) from public.game_events where session_id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1' and kind='pending_action_timeout')<>1 then
+    raise exception 'timeout should create exactly one public timeout event';
   end if;
 end
 $timeout_vote_resume$;
