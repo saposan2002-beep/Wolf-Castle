@@ -24,6 +24,7 @@ data class OfflineGameState(
     val nightVotes: Map<String, String> = emptyMap(),
     val protectedPlayerId: String? = null,
     val votes: Map<String, String> = emptyMap(),
+    val pendingHunterId: String? = null,
     val log: List<String> = emptyList(),
     val winner: OfflineFaction? = null
 ) {
@@ -112,9 +113,11 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val winner = determineWinner(players)
         val log = if (victim == null) state.log + "لم يخرج أحد خلال الليل."
             else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
-        return state.copy(players = players, phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
+        val hunter = victim?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
+        return state.copy(players = players,
+            phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
             nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null,
-            votes = emptyMap(), winner = winner, log = log)
+            votes = emptyMap(), pendingHunterId = hunter, winner = winner, log = log)
     }
 
     fun beginVoting(state: OfflineGameState): OfflineGameState {
@@ -160,8 +163,24 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val winner = determineWinner(players)
         val log = state.log + (eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
             ?: "انتهى التصويت دون إقصاء.")
+        val hunter = eliminated?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
         return state.copy(players = players, phase = if (winner == null) OfflinePhase.NIGHT else OfflinePhase.FINISHED,
-            day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(), winner = winner, log = log)
+            day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(),
+            pendingHunterId = hunter, winner = winner, log = log)
+    }
+
+    /** Resolve the hunter's mandatory shot after the hunter is eliminated. */
+    fun resolveHunterShot(state: OfflineGameState, targetId: String): OfflineGameState {
+        val hunterId = state.pendingHunterId ?: error("لا يوجد فعل صياد معلّق")
+        val target = state.livingPlayers.firstOrNull { it.id == targetId }
+            ?: error("هدف الصياد غير صالح")
+        require(target.id != hunterId) { "لا يمكن للصياد استهداف نفسه" }
+        val players = state.players.map { if (it.id == targetId) it.copy(isAlive = false) else it }
+        val winner = determineWinner(players)
+        val log = state.log + "${target.name} خرج بطلقة الصياد."
+        return state.copy(players = players, pendingHunterId = null,
+            phase = if (winner != null) OfflinePhase.FINISHED else state.phase,
+            winner = winner, log = log)
     }
 
     private fun determineWinner(players: List<OfflinePlayer>): OfflineFaction? {
