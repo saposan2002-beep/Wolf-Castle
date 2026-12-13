@@ -1,4 +1,3 @@
-
 name: Build Wolf Castle APK
 
 on:
@@ -6,7 +5,7 @@ on:
   push:
     paths:
       - .github/workflows/build-apk.yml
-      - wolvesville-voice-integration-v0.1.2-github-actions.zip
+      - android-voice-client/**
 
 permissions:
   contents: read
@@ -19,11 +18,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Unpack project
-        run: unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d work
+      - name: Verify Android project
+        working-directory: android-voice-client
+        run: |
+          set -euo pipefail
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/wolvesville/voice/MainActivity.kt
 
-      - name: Fix missing import and apply Wolf Castle name
-        working-directory: work/android-voice-client
+      - name: Fix missing LiveKit import and apply Wolf Castle name
+        working-directory: android-voice-client
         run: |
           set -euo pipefail
 
@@ -31,10 +37,6 @@ jobs:
           MANIFEST=app/src/main/AndroidManifest.xml
           GRADLE=app/build.gradle.kts
           IMPORT='import io.livekit.android.events.collect'
-
-          test -f "$KT"
-          test -f "$MANIFEST"
-          test -f "$GRADLE"
 
           if ! grep -qxF "$IMPORT" "$KT"; then
             grep -q '^package ' "$KT"
@@ -65,11 +67,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        working-directory: work/android-voice-client
+        working-directory: android-voice-client
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - uses: actions/upload-artifact@v7
         with:
           name: wolf-castle-debug-apk
-          path: work/android-voice-client/app/build/outputs/apk/debug/app-debug.apk
+          path: android-voice-client/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
