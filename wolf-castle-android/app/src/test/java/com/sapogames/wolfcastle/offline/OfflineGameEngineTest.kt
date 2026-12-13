@@ -1,6 +1,9 @@
 package com.sapogames.wolfcastle.offline
 
 import kotlin.random.Random
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -698,6 +701,38 @@ class OfflineGameEngineTest {
         assertEquals(2, resolved.livingPlayers.size)
         assertEquals(OfflinePhase.DAY, resolved.phase)
         assertNull(resolved.winner)
+    }
+
+    @Test
+    fun gameStateSurvivesJsonSaveAndRestoreIncludingPendingHunterAction() {
+        val original = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER, isAlive = false),
+                OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+                OfflinePlayer("seer", "عرّاف", OfflineRole.SEER, isHuman = true)
+            ),
+            phase = OfflinePhase.DAY,
+            day = 4,
+            nightTargetId = "wolf",
+            nightVotes = mapOf("wolf" to "seer"),
+            protectedPlayerId = "seer",
+            protectedPlayerIds = setOf("seer"),
+            humanNightActionUsed = true,
+            votes = mapOf("wolf" to "seer"),
+            pendingHunterId = "hunter",
+            log = listOf("بدأت المباراة", "خرج الصياد"),
+            winner = null
+        )
+        val json = Json { ignoreUnknownKeys = true }
+
+        val saved = json.encodeToString(original)
+        val restored = json.decodeFromString<OfflineGameState>(saved)
+
+        assertEquals(original, restored)
+        assertEquals("hunter", restored.pendingHunterId)
+        assertEquals(OfflinePhase.DAY, restored.phase)
+        assertEquals(4, restored.day)
+        assertEquals(mapOf("wolf" to "seer"), restored.votes)
     }
 
     private fun sixPlayers() = listOf(
