@@ -134,6 +134,26 @@ CREATE OR REPLACE FUNCTION public._rk(p_sid uuid, p_uid uuid)
 AS $function$
   select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $function$;
 
+CREATE OR REPLACE FUNCTION public.my_role(p_sid uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare r text; mates jsonb := '[]'::jsonb;
+begin
+  select role_key into r from public.private_player_roles
+  where session_id=p_sid and user_id=auth.uid();
+  if r is null then return null; end if;
+  if r='werewolf' then
+    select coalesce(jsonb_agg(user_id),'[]'::jsonb) into mates
+    from public.private_player_roles
+    where session_id=p_sid and role_key='werewolf' and user_id<>auth.uid();
+  end if;
+  return jsonb_build_object('role',r,'mates',mates);
+end;
+$function$;
+
 
 CREATE OR REPLACE FUNCTION public._die(p_sid uuid, p_round integer, p_uid uuid, p_cause text, p_by uuid DEFAULT NULL::uuid)
  RETURNS boolean
