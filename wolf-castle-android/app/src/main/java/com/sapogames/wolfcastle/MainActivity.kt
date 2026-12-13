@@ -1244,7 +1244,7 @@ private fun GameSessionScreen(
             filter = "session_id=eq.$sessionId"
         }
         try {
-            val signalJob = launch {
+            launch {
                 merge(gameChanges, playerChanges, eventChanges).collect {
                     refreshAuthoritativeSnapshot()
                 }
@@ -1256,7 +1256,6 @@ private fun GameSessionScreen(
                 delay(20000)
                 refreshAuthoritativeSnapshot()
             }
-            signalJob.cancel()
         } catch (e: Exception) {
             notice = "المزامنة الفورية غير متاحة حالياً؛ جارٍ استخدام التحديث الاحتياطي."
             while (true) {
