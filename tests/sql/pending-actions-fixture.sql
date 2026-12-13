@@ -676,8 +676,10 @@ revoke all on public.pending_actions from public, anon, authenticated;
 revoke all on function public.resolve_pending_action(uuid,bigint,uuid) from public, anon;
 grant execute on function public.resolve_pending_action(uuid,bigint,uuid) to authenticated;
 
-insert into public.game_sessions(id,phase) values
-('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','day');
+insert into public.rooms(id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
+values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','playing',120,30,60,'none');
+insert into public.game_sessions(id,room_id,phase) values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','day');
 insert into public.session_players(session_id,user_id,alive) values
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111',false), -- hunter
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222',false), -- avenger
@@ -714,4 +716,43 @@ insert into public.private_player_roles(session_id,user_id,role_key) values
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','88888888-8888-4888-8888-888888888888','avenger'),
 ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-1111-4111-8111-111111111111','avenger'),
 ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-2222-4222-8222-222222222222','werewolf');
+
+-- Full phase-resume scenario using the production _advance/_check_win/_finish functions.
+insert into public.rooms(id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
+values('ffffffff-ffff-4fff-8fff-ffffffffffff','playing',90,25,45,'none');
+insert into public.game_sessions(id,room_id,phase,round_no,phase_ends_at)
+values('dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+       'ffffffff-ffff-4fff-8fff-ffffffffffff','night',1,now()+interval '1 hour');
+
+insert into public.session_players(session_id,user_id,alive) values
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','77777777-7777-4777-8777-777777777777',false),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','88888888-8888-4888-8888-888888888888',false),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-9999-4999-8999-999999999999',true),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','aaaaaaaa-1111-4111-8111-111111111111',true),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','bbbbbbbb-2222-4222-8222-222222222222',true),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','cccccccc-3333-4333-8333-333333333333',true),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','dddddddd-4444-4444-8444-444444444444',true),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','eeeeeeee-5555-4555-8555-555555555555',true);
+
+insert into public.private_player_roles(session_id,user_id,role_key) values
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','77777777-7777-4777-8777-777777777777','hunter'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','88888888-8888-4888-8888-888888888888','avenger'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-9999-4999-8999-999999999999','werewolf'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','aaaaaaaa-1111-4111-8111-111111111111','villager'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','bbbbbbbb-2222-4222-8222-222222222222','villager'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','cccccccc-3333-4333-8333-333333333333','villager'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','dddddddd-4444-4444-8444-444444444444','villager'),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','eeeeeeee-5555-4555-8555-555555555555','villager');
+
+insert into public.role_catalog(key,faction) values
+('werewolf','wolves'),('villager','village'),('hunter','village'),('avenger','village')
+on conflict(key) do update set faction=excluded.faction;
+
+insert into public.pending_actions(id,session_id,user_id,kind,candidates,round_no,resolved) values
+(201,'dddddddd-dddd-4ddd-8ddd-dddddddddddd','77777777-7777-4777-8777-777777777777','shot',
+ null,1,false),
+(202,'dddddddd-dddd-4ddd-8ddd-dddddddddddd','88888888-8888-4888-8888-888888888888','revenge',
+ null,1,false);
+select setval(pg_get_serial_sequence('public.pending_actions','id'),
+              greatest((select max(id) from public.pending_actions),1),true);
 
