@@ -1052,6 +1052,9 @@ private fun GameSessionScreen(
     }
 
     val phase = game?.phase ?: "loading"
+    LaunchedEffect(phase) {
+        if (phase != "vote") votedTarget = null
+    }
     val phaseLabel = when (phase) {
         "day" -> "النهار — المناقشة"
         "vote" -> "التصويت"
@@ -1149,7 +1152,7 @@ private fun GameSessionScreen(
                                 fontSize = 10.sp
                             )
                         }
-                        if (phase == "vote" && player.alive && !isMe && votedTarget == null) {
+                        if (phase == "vote" && player.alive && !isMe) {
                             TextButton(
                                 enabled = !voteBusy,
                                 onClick = {
@@ -1167,14 +1170,14 @@ private fun GameSessionScreen(
                                         }
                                     }
                                 }
-                            ) { Text("صوّت", color = Color(0xFFE7D6B8), fontSize = 11.sp) }
+                            ) { Text(if (votedTarget == player.userId) "صوتك" else if (votedTarget != null) "تغيير الصوت" else "صوّت", color = Color(0xFFE7D6B8), fontSize = 11.sp) }
                         }
                     }
                     if (player != roster.lastOrNull()) Divider(color = Border.copy(alpha = .45f))
                 }
                 if (phase == "vote" && votedTarget != null) {
                     Spacer(Modifier.height(8.dp))
-                    Text("تم تسجيل اختيارك. يمكنك تغيير التصويت باختيار لاعب آخر إذا سمحت الجولة.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
+                    Text("تم تسجيل اختيارك. يمكنك تغييره قبل انتهاء التصويت.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
                 }
                 if (roster.isEmpty()) {
                     Text("لم تصل قائمة اللاعبين بعد.", color = TextSecondary, fontSize = 11.sp)
