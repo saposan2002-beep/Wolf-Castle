@@ -217,6 +217,63 @@ class OfflineGameEngineTest {
         }
     }
 
+
+    @Test
+    fun whiteWolfCannotSubmitRegularPackNightAction() {
+        val engine = OfflineGameEngine(Random(13))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF, isHuman = true),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            )
+        )
+
+        var rejected = false
+        try {
+            engine.submitHumanNightAction(state, "villager")
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+
+        assertTrue("White wolf must not use the regular pack vote", rejected)
+        assertTrue(state.nightVotes.isEmpty())
+    }
+
+    @Test
+    fun whiteWolfBotDoesNotCastRegularPackNightVote() {
+        val engine = OfflineGameEngine(Random(14))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF),
+                OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            )
+        )
+
+        val afterBots = engine.runBotNightActions(state)
+
+        assertFalse("White wolf must not be recorded as a pack voter", "white" in afterBots.nightVotes)
+        assertTrue(afterBots.nightVotes.keys.all { it == "wolf" })
+    }
+
+    @Test
+    fun whiteWolfNightVoteCannotEliminateAsRegularPack() {
+        val engine = OfflineGameEngine(Random(15))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            ),
+            nightVotes = mapOf("white" to "villager")
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertEquals(2, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+        assertNull(resolved.winner)
+    }
+
     private fun sixPlayers() = listOf(
         OfflinePlayer("w1", "ذئب 1", OfflineRole.WEREWOLF),
         OfflinePlayer("w2", "ذئب 2", OfflineRole.WEREWOLF),
