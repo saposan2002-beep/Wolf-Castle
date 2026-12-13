@@ -138,7 +138,7 @@ private fun WolfCastleAuth(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("WOLF CASTLE", color = TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            Text("قلعة الذئب", color = TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
             Spacer(Modifier.height(6.dp))
             Text("ليلتك تبدأ من هنا", color = TextSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(26.dp))
@@ -348,15 +348,13 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
         Text(message, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
     Spacer(Modifier.height(22.dp))
-    SectionHeading("الغرف المقترحة", "عرض الكل") { openTab(HomeTab.ROOMS) }
-    Spacer(Modifier.height(10.dp))
-    PreviewRoomCard("غابة منتصف الليل", "لعبة كلاسيكية • 8 مقاعد", "تجريبي")
-    Spacer(Modifier.height(10.dp))
-    PreviewRoomCard("قلعة الظلال", "أدوار مخصصة • 12 مقعداً", "تجريبي")
+    SectionHeading("الغرف العامة", "عرض الغرف") { openTab(HomeTab.ROOMS) }
+    Spacer(Modifier.height(8.dp))
+    Text("استعرض الغرف الحقيقية التي أنشأها اللاعبون، أو أنشئ غرفتك وادخل إليها مباشرة.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(22.dp))
     SectionHeading("الأصدقاء", "قائمة الأصدقاء") { openTab(HomeTab.FRIENDS) }
     Spacer(Modifier.height(10.dp))
-    Text("ستظهر هنا حالة أصدقائك ودعواتهم عند تفعيل نظام الأصدقاء.", color = TextSecondary, fontSize = 12.sp)
+    Text("أضف أصدقاءك باستخدام معرّف اللاعب الظاهر في ملفاتهم الشخصية.", color = TextSecondary, fontSize = 12.sp)
 }
 
 @Composable
