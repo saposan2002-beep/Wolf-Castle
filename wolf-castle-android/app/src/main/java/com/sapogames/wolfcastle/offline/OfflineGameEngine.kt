@@ -74,11 +74,16 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> state.copy(
                 protectedPlayerId = target.id, protectedPlayerIds = state.protectedPlayerIds + target.id, humanNightActionUsed = true, log = state.log + "اخترت حماية ${target.name}."
             )
-            OfflineRole.WEREWOLF -> state.copy(
-                nightTargetId = target.id,
-                nightVotes = state.nightVotes + (human.id to target.id), humanNightActionUsed = true,
-                log = state.log + "تم تسجيل اختيارك الليلي."
-            )
+            OfflineRole.WEREWOLF -> {
+                require(target.role != OfflineRole.WEREWOLF && target.role != OfflineRole.WHITE_WOLF) {
+                    "لا يمكنك استهداف ذئب من القطيع أو الذئب الأبيض"
+                }
+                state.copy(
+                    nightTargetId = target.id,
+                    nightVotes = state.nightVotes + (human.id to target.id), humanNightActionUsed = true,
+                    log = state.log + "تم تسجيل اختيارك الليلي."
+                )
+            }
             OfflineRole.WHITE_WOLF -> error("قدرات الذئب الأبيض غير مفعلة بعد")
             else -> error("هذا الدور لا يملك فعلاً ليلياً حالياً")
         }
