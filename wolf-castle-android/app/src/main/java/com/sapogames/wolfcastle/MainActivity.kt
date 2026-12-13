@@ -1356,12 +1356,26 @@ private fun GameSessionScreen(
         else -> "جارٍ تجهيز المباراة"
     }
     val roleLabels = mapOf(
-        "werewolf" to "مستذئب", "seer" to "العراف", "doctor" to "الطبيب",
-        "witch" to "الساحرة", "priest" to "الكاهن", "serial_killer" to "القاتل المتسلسل",
-        "bodyguard" to "الحارس الشخصي", "guardian_angel" to "الملاك الحارس",
-        "little_girl" to "الفتاة الصغيرة", "cupid" to "كيوبيد",
-        "medium" to "الوسيط", "white_wolf" to "الذئب الأبيض", "arsonist" to "مشعل الحرائق",
-        "villager" to "قروي"
+        "werewolf" to "المستذئب",
+        "seer" to "العرّاف",
+        "doctor" to "الطبيب",
+        "witch" to "الساحرة",
+        "bodyguard" to "الحارس الشخصي",
+        "hunter" to "الصياد",
+        "mayor" to "العمدة",
+        "priest" to "الكاهن",
+        "medium" to "الوسيط",
+        "little_girl" to "الفتاة الصغيرة",
+        "cupid" to "كيوبيد",
+        "jester" to "المهرج",
+        "guardian_angel" to "الملاك الحارس",
+        "serial_killer" to "القاتل المتسلسل",
+        "arsonist" to "الحارق",
+        "avenger" to "المنتقم",
+        "tanner" to "الدباغ",
+        "leader" to "القائد",
+        "white_wolf" to "المستذئب الأبيض",
+        "villager" to "القروي"
     )
 
     Column(
