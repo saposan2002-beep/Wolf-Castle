@@ -1091,12 +1091,25 @@ private fun GameSessionScreen(
     var votedTarget by remember(sessionId) { mutableStateOf<String?>(null) }
     var nightBusy by remember(sessionId) { mutableStateOf(false) }
     var nightTarget by remember(sessionId) { mutableStateOf<String?>(null) }
+    var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
 
     LaunchedEffect(sessionId) {
         while (true) {
             try {
                 val freshGame = repository.loadGameSession(sessionId)
                 game = freshGame
+                val phaseDeadline = runCatching {
+                    freshGame.phaseEndsAt?.let {
+                        java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli()
+                    }
+                }.getOrNull()
+                if (freshGame.phase != "finished" && phaseDeadline != null &&
+                    System.currentTimeMillis() >= phaseDeadline
+                ) {
+                    // The server rechecks phase_ends_at under a row lock, so multiple
+                    // connected clients may safely attempt this transition.
+                    runCatching { repository.advancePhase(sessionId) }
+                }
                 val freshRoster = repository.loadSessionPlayers(sessionId)
                 roster = freshRoster
                 gameEvents = repository.loadGameEvents(sessionId)
@@ -1112,6 +1125,20 @@ private fun GameSessionScreen(
     }
 
     val phase = game?.phase ?: "loading"
+    LaunchedEffect(game?.phaseEndsAt, phase) {
+        val deadline = runCatching {
+            game?.phaseEndsAt?.let { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }
+        }.getOrNull()
+        if (deadline == null || phase == "finished") {
+            remainingSeconds = 0
+        } else {
+            while (true) {
+                remainingSeconds = ((deadline - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L
+                if (remainingSeconds == 0L) break
+                delay(1000)
+            }
+        }
+    }
     LaunchedEffect(phase) {
         if (phase != "vote") votedTarget = null
         if (phase != "night") nightTarget = null
@@ -1151,6 +1178,17 @@ private fun GameSessionScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(phaseLabel, color = Color(0xFFE7D6B8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("الجولة: ${game?.roundNo ?: "—"}", color = TextSecondary, fontSize = 12.sp)
+                if (phase != "finished" && game?.phaseEndsAt != null) {
+                    Spacer(Modifier.height(4.dp))
+                    val minutesLeft = remainingSeconds / 60
+                    val secondsLeft = remainingSeconds % 60
+                    Text(
+                        "الوقت المتبقي: %02d:%02d".format(minutesLeft, secondsLeft),
+                        color = if (remainingSeconds <= 10) Color(0xFFFFB36B) else TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 GameDiscussionVoiceControls(
                     sessionId = sessionId,
