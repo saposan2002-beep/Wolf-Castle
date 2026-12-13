@@ -23,7 +23,7 @@ object WolfCastleBackend {
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
             install(Auth) {
-                scheme = "wolfcastle"
+                scheme = "com.sapogames.wolfcastle"
                 host = "login"
                 flowType = FlowType.PKCE
             }
