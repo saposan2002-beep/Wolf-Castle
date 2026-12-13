@@ -60,3 +60,9 @@ jobs:
 
       - name: Run guardian angel private-target assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/guardian-angel-role.test.sql
+
+      - name: Apply server-side voice permission outbox migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214160000_server_authoritative_livekit_permission_outbox.sql
+
+      - name: Run voice permission outbox assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/voice-permission-outbox.test.sql
