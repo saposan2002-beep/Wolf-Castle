@@ -107,11 +107,22 @@ fun GameDiscussionVoiceControls(
                 val room = LiveKit.create(context.applicationContext)
                 try {
                     room.connect(token.url, token.token)
+                    // The join token is listener-only. Ask the authenticated server to
+                    // grant the current DB-derived permission after this participant exists.
+                    val syncResult = WolfCastleBackend.client.functions.invoke(
+                        function = "livekit-token",
+                        body = buildJsonObject {
+                            put("action", "sync")
+                            put("session_id", sessionId)
+                        }
+                    ).body<GameVoiceSyncResponse>()
+                    if (!syncResult.ok) error("تعذر تحديث صلاحيات الصوت على الخادم.")
+
                     liveRoom = room
                     connected = true
-                    serverAllowsPublish = token.can_publish
+                    serverAllowsPublish = syncResult.can_publish
                     microphoneEnabled = false
-                    message = if (token.can_publish) {
+                    message = if (syncResult.can_publish) {
                         "اتصلت بمناقشة المباراة. الميكروفون مغلق حتى تفتحه."
                     } else {
                         "اتصلت للاستماع فقط. الميكروفون غير متاح في هذه المرحلة أو لهذا اللاعب."
