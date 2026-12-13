@@ -52,6 +52,7 @@ create table public.game_votes (
 create table public.session_players (
   session_id uuid not null,
   user_id uuid not null,
+  seat_no integer,
   alive boolean not null default true,
   primary key(session_id,user_id)
 );
