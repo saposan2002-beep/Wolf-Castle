@@ -22,6 +22,8 @@ grant execute on function auth.uid() to authenticated, anon;
 create table public.game_sessions (
   id uuid primary key,
   phase text not null,
+  round_no integer not null default 1,
+  phase_ends_at timestamptz not null default now(),
   advance_calls integer not null default 0
 );
 create table public.session_players (
@@ -31,7 +33,7 @@ create table public.session_players (
   primary key(session_id,user_id)
 );
 create table public.pending_actions (
-  id bigint primary key,
+  id bigserial primary key,
   session_id uuid not null,
   user_id uuid not null,
   kind text not null,
@@ -49,6 +51,27 @@ create table public.game_events (
   kind text not null,
   message text not null
 );
+create table public.night_actions (
+  session_id uuid not null,
+  round_no integer not null,
+  target_id uuid,
+  actor_id uuid,
+  action text not null
+);
+create table public.private_player_roles (
+  session_id uuid not null,
+  user_id uuid not null,
+  role_key text not null,
+  role_payload jsonb not null default '{}'::jsonb,
+  primary key(session_id,user_id)
+);
+create table public.player_marks (
+  session_id uuid not null,
+  user_id uuid not null,
+  kind text not null,
+  by_user uuid,
+  round_no integer
+);
 alter table public.pending_actions enable row level security;
 
 create or replace function public.is_session_member(p_sid uuid)
@@ -65,15 +88,101 @@ as $$
                 where session_id=p_sid and user_id=p_uid and alive)
 $$;
 
+create or replace function public._name(p_uid uuid)
+returns text language sql stable security definer set search_path=public
+as $ select p_uid::text $;
+
+create or replace function public._rk(p_sid uuid,p_uid uuid)
+returns text language sql stable security definer set search_path=public
+as $ select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $;
+
+-- Exact production _die body read from Supabase on 2026-12-13.
 create or replace function public._die(p_sid uuid,p_round integer,p_uid uuid,p_cause text,p_by uuid default null)
 returns boolean language plpgsql security definer set search_path=public
-as $$
+as $function$
+declare
+  nm text;
+  rk text;
+  partner uuid;
+  ph text;
+  msg text;
+  guard_id uuid;
 begin
+  if p_cause='shot' and exists(select 1 from public.game_sessions where id=p_sid and phase='night' and round_no=p_round) then
+    if exists(select 1 from public.night_actions where session_id=p_sid and round_no=p_round and target_id=p_uid and action in ('protect','angel_guard')) or exists(select 1 from public.night_actions na join public.session_players bg on bg.session_id=na.session_id and bg.user_id=na.actor_id and bg.alive where na.session_id=p_sid and na.round_no=p_round and na.target_id=p_uid and na.action='guard') then
+      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','نجا الهدف من الحماية الليلية.');
+      return false;
+    end if;
+    if exists(select 1 from public.night_actions na join public.private_player_roles pr on pr.session_id=na.session_id and pr.user_id=na.actor_id where na.session_id=p_sid and na.round_no=p_round and na.action='bless' and na.target_id=p_uid and not coalesce((pr.role_payload->>'blessing_blocked')::boolean,false)) then
+      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','أوقفت البركة الطلقة الأخيرة.');
+      return false;
+    end if;
+  end if;
+  if p_cause='wolf' then
+    select na.actor_id into guard_id
+    from public.night_actions na
+    join public.session_players bg on bg.session_id=na.session_id and bg.user_id=na.actor_id and bg.alive
+    where na.session_id=p_sid and na.round_no=p_round and na.action='guard' and na.target_id=p_uid
+    limit 1;
+    if guard_id is not null then
+      perform public._die(p_sid,p_round,guard_id,'guard',p_uid);
+      insert into public.game_events(session_id,round_no,kind,message)
+      values(p_sid,p_round,'protect','تلقى الحارس الشخصي الهجوم بدلاً من اللاعب الذي يحميه.');
+      return true;
+    end if;
+  end if;
+
   update public.session_players set alive=false
   where session_id=p_sid and user_id=p_uid and alive;
-  return found;
-end
-$$;
+  if not found then return false; end if;
+
+  nm := public._name(p_uid);
+  select phase into ph from public.game_sessions where id=p_sid;
+  msg := case p_cause
+    when 'shot' then 'أصابت طلقة أخيرة '||nm||' فخرج من المباراة.'
+    when 'revenge' then 'سقط '||nm||' ثأراً.'
+    when 'love' then 'خرج '||nm||' من المباراة.'
+    when 'guard' then 'ضحّى الحارس الشخصي بنفسه لحماية اللاعب.'
+    when 'vote' then null
+    else 'قُتل '||nm||' خلال الليل.'
+  end;
+  if msg is not null then
+    insert into public.game_events(session_id,round_no,kind,message)
+    values(p_sid,p_round,'death',msg);
+  end if;
+
+  delete from public.player_marks where session_id=p_sid and user_id=p_uid and kind='fuel';
+
+  rk := public._rk(p_sid,p_uid);
+  if rk='hunter' then
+    insert into public.pending_actions(session_id,user_id,kind,round_no)
+    values(p_sid,p_uid,'shot',p_round);
+  elsif rk='avenger' then
+    if p_by is not null and p_by<>p_uid
+       and p_cause in ('wolf','sk','ww','poison','fire','shot','revenge')
+       and public._alive(p_sid,p_by) then
+      perform public._die(p_sid,p_round,p_by,'revenge',p_uid);
+    else
+      insert into public.pending_actions(session_id,user_id,kind,round_no)
+      values(p_sid,p_uid,'revenge',p_round);
+    end if;
+  end if;
+
+  for partner in
+    select by_user from public.player_marks
+    where session_id=p_sid and user_id=p_uid and kind='lover'
+  loop
+    perform public._die(p_sid,p_round,partner,'love',p_uid);
+  end loop;
+
+  if exists(select 1 from public.pending_actions where session_id=p_sid and not resolved) then
+    update public.game_sessions
+    set phase_ends_at=greatest(phase_ends_at,now()+interval '25 seconds')
+    where id=p_sid;
+  end if;
+  return true;
+end;
+$function$;
 
 create or replace function public._advance(p_sid uuid,p_force boolean)
 returns void language plpgsql security definer set search_path=public
