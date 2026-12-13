@@ -275,12 +275,14 @@ end
 $natural_assert$;
 
 do $natural_hunter$
+declare action_id bigint;
 begin
+  select id into action_id from public.pending_actions
+  where session_id='cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd' and kind='shot';
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','12121212-1212-4121-8121-121212121212',true);
   perform public.resolve_pending_action('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',
-    (select id from public.pending_actions where session_id='cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd' and kind='shot'),
-    '45454545-4545-4454-8454-454545454545');
+    action_id,'45454545-4545-4454-8454-454545454545');
 end
 $natural_hunter$;
 
@@ -294,12 +296,14 @@ end
 $natural_wait$;
 
 do $natural_avenger$
+declare action_id bigint;
 begin
+  select id into action_id from public.pending_actions
+  where session_id='cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd' and kind='revenge';
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','23232323-2323-4232-8232-232323232323',true);
   perform public.resolve_pending_action('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',
-    (select id from public.pending_actions where session_id='cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd' and kind='revenge'),
-    '56565656-5656-4565-8565-565656565656');
+    action_id,'56565656-5656-4565-8565-565656565656');
 end
 $natural_avenger$;
 
