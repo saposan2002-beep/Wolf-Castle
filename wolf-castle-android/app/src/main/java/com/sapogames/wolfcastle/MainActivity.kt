@@ -585,12 +585,16 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     LaunchedEffect(activeRoom?.id) {
         val roomId = activeRoom?.id ?: return@LaunchedEffect
         while (true) {
-            runCatching {
+            try {
                 isRoomHost = repository.isRoomHost(roomId)
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
-            }.onFailure { notice = userFacingError(it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                notice = userFacingError(error)
+            }
             delay(3000)
         }
     }
@@ -655,8 +659,13 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                                 repository.setRoomReady(room.id, nextReady)
                                 lobbyMembers = repository.loadRoomMembers(room.id)
                                 notice = if (nextReady) "تم تسجيل جاهزيتك." else "تم إلغاء جاهزيتك."
-                            } catch (e: Exception) { notice = userFacingError(e) }
-                            finally { lobbyBusy = false }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (e: Exception) {
+                                notice = userFacingError(e)
+                            } finally {
+                                lobbyBusy = false
+                            }
                         }
                     },
                     enabled = !lobbyBusy && myLobbyMember != null,
@@ -673,9 +682,13 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                                 try {
                                     activeGameSessionId = repository.startGame(room.id)
                                     notice = ""
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
                                     notice = userFacingError(e)
-                                } finally { loading = false }
+                                } finally {
+                                    loading = false
+                                }
                             }
                         },
                         enabled = !loading,
@@ -702,8 +715,13 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                                 repository.leaveRoom(room.id)
                                 activeRoom = null
                                 refresh()
-                            } catch (e: Exception) { notice = userFacingError(e) }
-                            finally { loading = false }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (e: Exception) {
+                                notice = userFacingError(e)
+                            } finally {
+                                loading = false
+                            }
                         }
                     },
                     enabled = !loading,
