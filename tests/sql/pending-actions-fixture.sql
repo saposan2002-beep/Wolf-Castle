@@ -10,6 +10,8 @@ do $$ begin
 end $$;
 
 create schema if not exists auth;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create or replace function auth.uid()
 returns uuid
 language sql stable
@@ -625,6 +627,14 @@ begin
 end;
 $function$;
 
+
+CREATE OR REPLACE FUNCTION public._secure_int(p_max integer)
+ RETURNS integer
+ LANGUAGE sql
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select case when p_max<=0 then 0 else (abs(('x'||encode(gen_random_bytes(4),'hex'))::bit(32)::bigint) % (p_max+1))::int end $function$
+;
 
 CREATE OR REPLACE FUNCTION public.check_room_setup(p_room uuid, p_for_start boolean DEFAULT false)
  RETURNS jsonb
