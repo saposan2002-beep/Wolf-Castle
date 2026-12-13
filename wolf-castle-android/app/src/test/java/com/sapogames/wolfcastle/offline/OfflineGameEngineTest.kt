@@ -394,6 +394,48 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun playerCannotSubmitVoteAgainstThemself() {
+        val engine = OfflineGameEngine(Random(28))
+        val state = OfflineGameState(
+            players = sixPlayers(),
+            phase = OfflinePhase.VOTE
+        )
+
+        var rejected = false
+        try {
+            engine.submitVote(state, "v1", "v1")
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+
+        assertTrue("A player must not vote for themself", rejected)
+        assertTrue(state.votes.isEmpty())
+    }
+
+    @Test
+    fun forgedSelfVotesAreIgnoredDuringVoteResolution() {
+        val engine = OfflineGameEngine(Random(29))
+        val state = OfflineGameState(
+            players = sixPlayers(),
+            phase = OfflinePhase.VOTE,
+            votes = mapOf(
+                "v1" to "v1",
+                "v2" to "w1",
+                "v3" to "w1",
+                "v4" to "w2",
+                "w1" to "v2",
+                "w2" to "v3"
+            )
+        )
+
+        val resolved = engine.resolveVote(state)
+
+        assertFalse("Self-votes must not be counted", resolved.livingPlayers.none { it.id == "w1" })
+        assertEquals(5, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.NIGHT, resolved.phase)
+    }
+
+    @Test
     fun deadPlayerCannotCastVote() {
         val engine = OfflineGameEngine(Random(11))
         val state = OfflineGameState(
