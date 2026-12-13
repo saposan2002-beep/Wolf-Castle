@@ -90,11 +90,11 @@ $$;
 
 create or replace function public._name(p_uid uuid)
 returns text language sql stable security definer set search_path=public
-as $ select p_uid::text $;
+as $body$ select p_uid::text $body$;
 
 create or replace function public._rk(p_sid uuid,p_uid uuid)
 returns text language sql stable security definer set search_path=public
-as $ select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $;
+as $body$ select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $body$;
 
 -- Exact production _die body read from Supabase on 2026-12-13.
 create or replace function public._die(p_sid uuid,p_round integer,p_uid uuid,p_cause text,p_by uuid default null)
