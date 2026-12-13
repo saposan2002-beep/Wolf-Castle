@@ -1,19 +1,34 @@
-# Wolvesville Voice Android starter
+# Wolf Castle — Android Voice Client
 
-تطبيق Android مستقل لتجربة الصوت باستخدام LiveKit وSupabase. هذا المشروع لا ي patch ملف XAPK الأصلي ولا يغيّر قاعدة البيانات.
+تطبيق Android مستقل لاختبار المحادثة الصوتية باستخدام LiveKit وSupabase. هذا المشروع عميل صوتي تجريبي، وليس تطبيق اللعبة الكامل ولا يغيّر ملف XAPK الأصلي.
 
-## الإعداد
-- يتطلب JDK 17+ وAndroid SDK وGradle.
-- تم ضبط `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` في `gradle.properties` بقيم العميل العامة. لا تضع أي service-role أو LiveKit API secret داخل التطبيق.
-- يستخدم التطبيق Edge Function الموجودة مسبقاً: `/functions/v1/livekit-token`؛ لا يحتاج إلى Node gateway منفصل.
-- سجّل الدخول بحساب Supabase ثم اختر غرفة الانتظار وأدخل Room UUID، أو اختر مباراة جارية وأدخل Session UUID.
-- في المباراة، يقرأ التطبيق مرحلة `game_sessions.phase` كل 2.5 ثانية ويستدعي `action=sync` عند تغيرها لإعادة تطبيق صلاحيات النشر الصوتي.
+## إعداد البناء
 
-## حدود التحقق
-لم يتم بناء APK أو إجراء اتصال LiveKit حي في بيئة البناء الحالية لعدم توفر Android SDK/Gradle wrapper. يلزم اختبار فعلي على جهاز Android والتحقق من صلاحيات الميكروفون وإعدادات أسرار LiveKit داخل Supabase.
+- يتطلب JDK 17 وAndroid SDK 35 وGradle 8.9.
+- يحتوي `gradle.properties` على Supabase URL وPublishable Key المخصصين للعميل. هذا المفتاح عام ومخصص للاستخدام من تطبيقات العميل.
+- لا تضف مطلقاً Supabase service-role key أو LiveKit API secret إلى التطبيق أو المستودع.
+- اسم التطبيق الظاهر هو Wolf Castle، ومعرّف الحزمة هو `com.wolfcastle.app`.
 
-## Cloud build with GitHub Actions
+## ما يفعله العميل حالياً
 
-The repository includes `.github/workflows/android-apk.yml`. Push the project to a GitHub repository, then open **Actions → Build Android APK → Run workflow**. The workflow installs Java 17, Gradle 8.9, and Android SDK 35, builds `app-debug.apk`, and uploads it as the `wolvesville-voice-debug-apk` artifact. Download the artifact from the completed workflow run.
+- تسجيل الدخول عبر Supabase Auth باستخدام البريد وكلمة المرور.
+- طلب رمز LiveKit من Edge Function بعنوان `/functions/v1/livekit-token`.
+- الاتصال بغرفة انتظار أو جلسة مباراة باستخدام UUID.
+- تشغيل الميكروفون وكتمه ومغادرة الغرفة.
+- عرض عدد المشاركين الآخرين.
+- في وضع المباراة، قراءة `game_sessions.phase` ومزامنة صلاحيات الصوت عند تغيّر المرحلة.
 
-The Supabase publishable key in `gradle.properties` is intended for client use. Never add a Supabase service-role key or LiveKit API secret to this repository or APK.
+## متطلبات الخادم غير الموجودة ضمن ملفات العميل
+
+يتوقع التطبيق وجود Supabase Edge Function باسم `livekit-token`، مع إعداد أسرار LiveKit وسياسات قاعدة البيانات والجداول والصلاحيات المناسبة. هذه الوظيفة ومخطط قاعدة البيانات غير مضمنين في مجلد Android الحالي، لذلك نجاح بناء APK لا يثبت أن تسجيل الدخول أو إصدار الرموز أو الصوت الحي سيعمل.
+
+قبل اختبار الاتصال الحي، يجب التحقق من:
+1. وجود Edge Function ونشرها على مشروع Supabase المحدد.
+2. ضبط أسرار LiveKit داخل Supabase Functions Secrets فقط.
+3. وجود الجداول `game_sessions` والغرف والحقول التي تتوقعها الوظيفة.
+4. تطبيق RLS والتحقق من عضوية اللاعب في الغرفة أو المباراة قبل إصدار رمز LiveKit.
+5. اختبار اتصال لاعبين على جهازين فعليين.
+
+## البناء عبر GitHub Actions
+
+افتح **Actions → Build Wolf Castle APK** وانتظر اكتمال التشغيل. عند النجاح ستجد artifact باسم `wolf-castle-debug-apk` يحتوي على APK تجريبي. هذه نسخة Debug وليست نسخة Release موقّعة للتوزيع.
