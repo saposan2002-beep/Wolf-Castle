@@ -49,8 +49,16 @@ begin
   exception when others then failed:=position('غير مسموح' in sqlerrm)>0;
   end;
   if not failed then raise exception 'unauthenticated request should be rejected'; end if;
+end $$;
 
-  -- A living player cannot execute an action, even if a row names them.
+reset role;
+
+-- Clear unrelated pending rows only after proving the RPC hides tiebreak
+-- and after exercising the "living action owner" rejection below.
+do $$
+declare failed boolean;
+begin
+  execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   failed:=false;
   begin
@@ -60,7 +68,6 @@ begin
   end;
   if not failed then raise exception 'living action owner should be rejected'; end if;
 
-  -- A different member cannot resolve the hunter's action.
   perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   failed:=false;
   begin
@@ -70,7 +77,6 @@ begin
   end;
   if not failed then raise exception 'another member should not resolve action'; end if;
 
-  -- Owner cannot choose a living player outside the server-provided candidates.
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   failed:=false;
   begin
@@ -79,8 +85,17 @@ begin
   exception when others then failed:=position('الهدف ليس ضمن الخيارات المسموحة' in sqlerrm)>0;
   end;
   if not failed then raise exception 'target outside candidates should be rejected'; end if;
+end $$;
 
-  -- Resolve the hunter shot; the target dies, but phase does not advance while revenge remains.
+reset role;
+update public.pending_actions set resolved=true where id in (102,105);
+
+do $$
+declare
+  failed boolean;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',101,
     '33333333-3333-4333-8333-333333333333');
   if exists(select 1 from public.session_players where session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -91,7 +106,6 @@ begin
     raise exception 'phase advanced while avenger action remained unresolved';
   end if;
 
-  -- Resolve avenger revenge, then the phase advances exactly once.
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',103,
     '44444444-4444-4444-8444-444444444444');
@@ -103,7 +117,6 @@ begin
     raise exception 'phase should advance exactly once after all pending actions resolve';
   end if;
 
-  -- Already-resolved actions must not be executable again.
   failed:=false;
   begin
     perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',101,
