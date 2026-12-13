@@ -484,6 +484,8 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 Text(if (room.hostName == "أنت") "أنت مضيف هذه الغرفة" else "المضيف: ${room.hostName}", color = TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("تم دخولك إلى الغرفة بنجاح", color = Color(0xFFDCE7EB), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                LobbyVoiceControls(room.id)
                 Text("معرّف الغرفة: ${room.id}", color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
                 Text("${room.memberCount} / ${room.maxPlayers} لاعب", color = TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(18.dp))
