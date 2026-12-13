@@ -1,0 +1,137 @@
+package com.sapogames.wolfcastle.offline
+
+import kotlin.random.Random
+
+enum class OfflinePhase { NIGHT, DAY, VOTE, FINISHED }
+enum class OfflineFaction { VILLAGE, WOLVES, NEUTRAL }
+enum class OfflineRole(val faction: OfflineFaction) {
+    VILLAGER(OfflineFaction.VILLAGE), SEER(OfflineFaction.VILLAGE),
+    DOCTOR(OfflineFaction.VILLAGE), BODYGUARD(OfflineFaction.VILLAGE),
+    HUNTER(OfflineFaction.VILLAGE), WEREWOLF(OfflineFaction.WOLVES),
+    WHITE_WOLF(OfflineFaction.NEUTRAL)
+}
+
+data class OfflinePlayer(
+    val id: String, val name: String, val role: OfflineRole,
+    val isHuman: Boolean = false, val isAlive: Boolean = true
+)
+
+data class OfflineGameState(
+    val players: List<OfflinePlayer>,
+    val phase: OfflinePhase = OfflinePhase.NIGHT,
+    val day: Int = 1,
+    val nightTargetId: String? = null,
+    val protectedPlayerId: String? = null,
+    val votes: Map<String, String> = emptyMap(),
+    val log: List<String> = emptyList(),
+    val winner: OfflineFaction? = null
+) {
+    val livingPlayers get() = players.filter { it.isAlive }
+    val human get() = players.firstOrNull { it.isHuman }
+}
+
+/** Local-only rules core. It deliberately has no Supabase or LiveKit dependency. */
+class OfflineGameEngine(private val random: Random = Random.Default) {
+    fun newGame(humanName: String, botNames: List<String>): OfflineGameState {
+        require(humanName.isNotBlank())
+        require(botNames.size >= 5) { "تحتاج المباراة إلى خمسة لاعبين آليين على الأقل" }
+        require(botNames.none { it.isBlank() })
+        val count = botNames.size + 1
+        val wolves = (count / 4).coerceAtLeast(1)
+        val roles = buildList {
+            repeat(wolves) { add(OfflineRole.WEREWOLF) }
+            add(OfflineRole.SEER)
+            add(OfflineRole.DOCTOR)
+            while (size < count) add(OfflineRole.VILLAGER)
+        }.shuffled(random)
+        val players = (listOf(humanName) + botNames).mapIndexed { index, name ->
+            OfflinePlayer("offline_$index", name, roles[index], isHuman = index == 0)
+        }
+        return OfflineGameState(players, log = listOf("بدأت المباراة. دورك: ${players.first().role.arabicName()}."))
+    }
+
+    fun submitHumanNightAction(state: OfflineGameState, targetId: String): OfflineGameState {
+        check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        val human = state.human ?: error("اللاعب غير موجود")
+        require(human.isAlive) { "لا يمكنك تنفيذ فعل بعد خروجك" }
+        val target = state.livingPlayers.firstOrNull { it.id == targetId } ?: error("الهدف غير صالح")
+        require(target.id != human.id) { "لا يمكنك اختيار نفسك" }
+        return when (human.role) {
+            OfflineRole.SEER -> state.copy(log = state.log + "نتيجة الكشف: ${target.name} ${target.role.faction.arabicName()}.")
+            OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> state.copy(
+                protectedPlayerId = target.id, log = state.log + "اخترت حماية ${target.name}."
+            )
+            OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> state.copy(
+                nightTargetId = target.id, log = state.log + "تم تسجيل اختيارك الليلي."
+            )
+            else -> error("هذا الدور لا يملك فعلاً ليلياً حالياً")
+        }
+    }
+
+    fun resolveNight(state: OfflineGameState): OfflineGameState {
+        check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        val alive = state.livingPlayers
+        val livingWolves = alive.filter { it.role == OfflineRole.WEREWOLF }
+        val wolfTarget = if (state.human?.role == OfflineRole.WEREWOLF && state.human?.isAlive == true) {
+            state.nightTargetId
+        } else {
+            livingWolves.filterNot { it.isHuman }.randomOrNull(random)?.let { wolf ->
+                alive.filterNot { it.id == wolf.id }.randomOrNull(random)?.id
+            }
+        }
+        val protected = state.protectedPlayerId ?: alive.filter { it.role == OfflineRole.DOCTOR }
+            .randomOrNull(random)?.let { doctor ->
+                alive.filterNot { it.id == doctor.id }.randomOrNull(random)?.id
+            }
+        val victim = wolfTarget?.takeIf { it != protected }
+        val players = state.players.map { if (it.id == victim) it.copy(isAlive = false) else it }
+        val winner = determineWinner(players)
+        val log = if (victim == null) state.log + "لم يخرج أحد خلال الليل."
+            else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
+        return state.copy(players = players, phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
+            nightTargetId = null, protectedPlayerId = null, votes = emptyMap(), winner = winner, log = log)
+    }
+
+    fun beginVoting(state: OfflineGameState): OfflineGameState {
+        check(state.phase == OfflinePhase.DAY && state.winner == null)
+        return state.copy(phase = OfflinePhase.VOTE, log = state.log + "بدأ التصويت.")
+    }
+
+    fun submitVote(state: OfflineGameState, voterId: String, targetId: String): OfflineGameState {
+        check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        require(state.livingPlayers.any { it.id == voterId }) { "المصوّت غير حي أو غير موجود" }
+        require(state.livingPlayers.any { it.id == targetId }) { "الهدف غير صالح" }
+        return state.copy(votes = state.votes + (voterId to targetId))
+    }
+
+    fun resolveVote(state: OfflineGameState): OfflineGameState {
+        check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        val aliveIds = state.livingPlayers.map { it.id }.toSet()
+        val validVotes = state.votes.filter { (voter, target) -> voter in aliveIds && target in aliveIds }
+        val eliminated = validVotes.values.groupingBy { it }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .firstOrNull()?.key
+        val players = state.players.map { if (it.id == eliminated) it.copy(isAlive = false) else it }
+        val winner = determineWinner(players)
+        val log = state.log + (eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
+            ?: "انتهى التصويت دون إقصاء.")
+        return state.copy(players = players, phase = if (winner == null) OfflinePhase.NIGHT else OfflinePhase.FINISHED,
+            day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(), winner = winner, log = log)
+    }
+
+    private fun determineWinner(players: List<OfflinePlayer>): OfflineFaction? {
+        val alive = players.filter { it.isAlive }
+        val wolves = alive.count { it.role == OfflineRole.WEREWOLF || it.role == OfflineRole.WHITE_WOLF }
+        val village = alive.count { it.role.faction == OfflineFaction.VILLAGE }
+        return when { wolves == 0 -> OfflineFaction.VILLAGE; wolves >= village -> OfflineFaction.WOLVES; else -> null }
+    }
+}
+
+private fun OfflineRole.arabicName() = when (this) {
+    OfflineRole.VILLAGER -> "قروي"; OfflineRole.SEER -> "عرّاف"; OfflineRole.DOCTOR -> "طبيب"
+    OfflineRole.BODYGUARD -> "حارس"; OfflineRole.HUNTER -> "صياد"; OfflineRole.WEREWOLF -> "ذئب"
+    OfflineRole.WHITE_WOLF -> "ذئب أبيض"
+}
+private fun OfflineFaction.arabicName() = when (this) {
+    OfflineFaction.VILLAGE -> "من القرية"; OfflineFaction.WOLVES -> "من الذئاب"; OfflineFaction.NEUTRAL -> "محايد"
+}
