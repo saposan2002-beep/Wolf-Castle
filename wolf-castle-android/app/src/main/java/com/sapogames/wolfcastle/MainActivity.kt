@@ -1236,15 +1236,12 @@ private fun GameSessionScreen(
         val channel = client.channel("game-session-$sessionId")
         val gameChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "game_sessions"
-            filter = "id=eq.$sessionId"
         }
         val playerChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "session_players"
-            filter = "session_id=eq.$sessionId"
         }
         val eventChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "game_events"
-            filter = "session_id=eq.$sessionId"
         }
         try {
             launch {
