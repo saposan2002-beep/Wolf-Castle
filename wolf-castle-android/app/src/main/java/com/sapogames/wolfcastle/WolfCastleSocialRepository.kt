@@ -1,0 +1,155 @@
+package com.sapogames.wolfcastle
+
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PublicRoom(
+    val id: String,
+    val name: String,
+    @SerialName("host_name") val hostName: String,
+    @SerialName("member_count") val memberCount: Int,
+    @SerialName("max_players") val maxPlayers: Int,
+    val status: String
+)
+
+@Serializable
+data class FriendRequestRow(
+    val id: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("receiver_id") val receiverId: String,
+    val status: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+private data class FriendshipRow(
+    @SerialName("friend_id") val friendId: String
+)
+
+@Serializable
+data class SocialPlayer(
+    val id: String,
+    @SerialName("player_id") val playerId: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("avatar_emoji") val avatarEmoji: String = "😀",
+    val bio: String = "",
+    @SerialName("avatar_frame") val avatarFrame: String = "هالة بنفسجية",
+    @SerialName("cover_theme") val coverTheme: String = "قلعة الليل",
+    @SerialName("player_title") val playerTitle: String = "رحّالة جديد"
+)
+
+@Serializable
+private data class CreateRoomParams(
+    @SerialName("p_name") val name: String,
+    @SerialName("p_max_players") val maxPlayers: Int,
+    @SerialName("p_discussion_seconds") val discussionSeconds: Int,
+    @SerialName("p_voting_seconds") val votingSeconds: Int,
+    @SerialName("p_night_seconds") val nightSeconds: Int,
+    @SerialName("p_tie_rule") val tieRule: String
+)
+
+@Serializable
+private data class RoomIdParams(@SerialName("p_room_id") val roomId: String)
+
+@Serializable
+private data class PlayerIdParams(@SerialName("p_player_id") val playerId: String)
+
+@Serializable
+private data class RespondFriendParams(
+    @SerialName("p_request_id") val requestId: String,
+    @SerialName("p_accept") val accept: Boolean
+)
+
+/**
+ * Social and room operations use the database's validated RPC functions.
+ * This avoids granting direct INSERT access to protected social/game tables.
+ */
+class WolfCastleSocialRepository {
+    private val client get() = WolfCastleBackend.client
+
+    private fun requireSignedIn(): String =
+        client.auth.currentUserOrNull()?.id ?: error("سجّل الدخول أولاً للمتابعة.")
+
+    suspend fun listPublicRooms(): List<PublicRoom> {
+        requireSignedIn()
+        return client.postgrest.rpc("list_public_rooms").decodeList<PublicRoom>()
+    }
+
+    suspend fun createRoom(
+        name: String,
+        maxPlayers: Int = 12,
+        discussionSeconds: Int = 120,
+        votingSeconds: Int = 30,
+        nightSeconds: Int = 60,
+        tieRule: String = "revote"
+    ): String {
+        requireSignedIn()
+        require(name.trim().length in 2..40) { "اسم الغرفة يجب أن يتراوح بين حرفين و40 حرفاً." }
+        require(maxPlayers in 4..20) { "عدد المقاعد يجب أن يكون بين 4 و20." }
+        require(discussionSeconds in 30..900) { "مدة النقاش غير صالحة." }
+        require(votingSeconds in 10..300) { "مدة التصويت غير صالحة." }
+        require(nightSeconds in 15..300) { "مدة الليل غير صالحة." }
+        require(tieRule in setOf("revote", "none")) { "قاعدة التعادل غير صالحة." }
+
+        return client.postgrest.rpc(
+            "create_room",
+            CreateRoomParams(name.trim(), maxPlayers, discussionSeconds, votingSeconds, nightSeconds, tieRule)
+        ).decodeSingle<String>()
+    }
+
+    suspend fun joinRoom(roomId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("join_room", RoomIdParams(roomId))
+    }
+
+    suspend fun leaveRoom(roomId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("leave_room", RoomIdParams(roomId))
+    }
+
+    suspend fun sendFriendRequest(playerId: String): String {
+        requireSignedIn()
+        require(playerId.trim().length in 3..24) { "معرّف اللاعب غير صالح." }
+        return client.postgrest.rpc("send_friend_request", PlayerIdParams(playerId.trim())).decodeSingle<String>()
+    }
+
+    suspend fun loadIncomingFriendRequests(): List<FriendRequestRow> {
+        val userId = requireSignedIn()
+        return client.from("friend_requests").select {
+            filter {
+                eq("receiver_id", userId)
+                eq("status", "pending")
+            }
+        }.decodeList<FriendRequestRow>()
+    }
+
+    suspend fun respondToFriendRequest(requestId: String, accept: Boolean) {
+        requireSignedIn()
+        client.postgrest.rpc("respond_friend_request", RespondFriendParams(requestId, accept))
+    }
+
+    suspend fun loadFriends(): List<SocialPlayer> {
+        val userId = requireSignedIn()
+        val links = client.from("friendships").select {
+            filter { eq("user_id", userId) }
+        }.decodeList<FriendshipRow>()
+        val friendIds = links.map { it.friendId }
+        if (friendIds.isEmpty()) return emptyList()
+
+        return client.from("profiles").select {
+            filter { isIn("id", friendIds) }
+        }.decodeList<SocialPlayer>()
+    }
+
+    suspend fun findPlayersByIds(ids: List<String>): List<SocialPlayer> {
+        requireSignedIn()
+        if (ids.isEmpty()) return emptyList()
+        return client.from("profiles").select {
+            filter { isIn("id", ids.distinct()) }
+        }.decodeList<SocialPlayer>()
+    }
+}
