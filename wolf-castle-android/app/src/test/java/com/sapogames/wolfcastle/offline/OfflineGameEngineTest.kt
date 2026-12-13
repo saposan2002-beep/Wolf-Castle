@@ -434,6 +434,81 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun resolvingNightHunterShotAllowsDayVotingToContinue() {
+        val engine = OfflineGameEngine(Random(31))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER),
+            OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+            OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+            OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER),
+            OfflinePlayer("v4", "قروي 4", OfflineRole.VILLAGER)
+        )
+        val afterNight = engine.resolveNight(
+            OfflineGameState(players = players, nightVotes = mapOf("wolf" to "hunter"))
+        )
+
+        val afterShot = engine.resolveHunterShot(afterNight, "v1")
+        val voting = engine.beginVoting(afterShot)
+
+        assertNull(afterShot.pendingHunterId)
+        assertEquals(OfflinePhase.DAY, afterShot.phase)
+        assertEquals(OfflinePhase.VOTE, voting.phase)
+    }
+
+    @Test
+    fun resolvingVoteHunterShotAllowsTheNextNightToContinue() {
+        val engine = OfflineGameEngine(Random(32))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER),
+            OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+            OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+            OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER),
+            OfflinePlayer("v4", "قروي 4", OfflineRole.VILLAGER)
+        )
+        val afterVote = engine.resolveVote(
+            OfflineGameState(
+                players = players,
+                phase = OfflinePhase.VOTE,
+                votes = mapOf("wolf" to "hunter", "v1" to "hunter")
+            )
+        )
+
+        val afterShot = engine.resolveHunterShot(afterVote, "v1")
+        val nextNight = engine.runBotNightActions(afterShot)
+
+        assertNull(afterShot.pendingHunterId)
+        assertEquals(OfflinePhase.NIGHT, afterShot.phase)
+        assertEquals(OfflinePhase.NIGHT, nextNight.phase)
+    }
+
+    @Test
+    fun hunterCannotResolveTheSameShotTwice() {
+        val engine = OfflineGameEngine(Random(33))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER, isAlive = false),
+                OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+                OfflinePlayer("v1", "قروي", OfflineRole.VILLAGER)
+            ),
+            phase = OfflinePhase.DAY,
+            pendingHunterId = "hunter"
+        )
+        val afterShot = engine.resolveHunterShot(state, "wolf")
+
+        var rejected = false
+        try {
+            engine.resolveHunterShot(afterShot, "v1")
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+
+        assertTrue("A resolved hunter shot must not be replayed", rejected)
+        assertTrue(afterShot.livingPlayers.any { it.id == "v1" })
+    }
+
+    @Test
     fun playerCannotSubmitVoteAgainstThemself() {
         val engine = OfflineGameEngine(Random(28))
         val state = OfflineGameState(
