@@ -1453,6 +1453,8 @@ private fun GameSessionScreen(
                                             repository.castVote(sessionId, player.userId)
                                             votedTarget = player.userId
                                             notice = "تم تسجيل صوتك."
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
                                         } catch (e: Exception) {
                                             notice = userFacingError(e)
                                         } finally {
@@ -1489,6 +1491,8 @@ private fun GameSessionScreen(
                                                 }
                                             } else null
                                             notice = "تم إرسال الإجراء الليلي."
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
                                         } catch (e: Exception) {
                                             notice = userFacingError(e)
                                         } finally {
