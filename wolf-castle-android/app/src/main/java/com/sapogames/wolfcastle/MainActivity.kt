@@ -314,7 +314,7 @@ private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
 private fun PreviewRoomCard(name: String, details: String, status: String) {
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(size = 43.dp, shape = RoundedCornerShape(13.dp), color = Violet.copy(alpha = .18f)) {
+            Surface(modifier = Modifier.size(43.dp), shape = RoundedCornerShape(13.dp), color = Violet.copy(alpha = .18f)) {
                 Box(contentAlignment = Alignment.Center) { Text("♜", color = Color(0xFFD3C4FF), fontSize = 22.sp) }
             }
             Spacer(Modifier.width(12.dp))
@@ -352,7 +352,7 @@ private fun RoomsPreview(message: String, setMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun FriendsPreview() {
+private fun FriendsPreview() {\n    var notice by remember { mutableStateOf("") }
     Text("الأصدقاء", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text("كوّن مجموعتك وادعُ أصدقاءك إلى الغرف.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(18.dp))
@@ -369,7 +369,7 @@ private fun ProfilePreview() {
     Spacer(Modifier.height(16.dp))
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(size = 82.dp, shape = RoundedCornerShape(28.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(1.dp, Violet)) {
+            Surface(modifier = Modifier.size(82.dp), shape = RoundedCornerShape(28.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(1.dp, Violet)) {
                 Box(contentAlignment = Alignment.Center) { Text("狼", color = TextPrimary, fontSize = 38.sp) }
             }
             Spacer(Modifier.height(12.dp))
