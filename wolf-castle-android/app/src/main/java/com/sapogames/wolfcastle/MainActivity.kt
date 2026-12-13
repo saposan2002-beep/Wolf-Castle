@@ -391,13 +391,23 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
             modifier = Modifier.weight(1f).height(58.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
-        ) { Text("ONLINE", fontWeight = FontWeight.ExtraBold, color = Color(0xFF171C1F)) }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                WolfCastleIcon(WolfIcon.CASTLE, Modifier.size(22.dp))
+                Text("ONLINE", fontWeight = FontWeight.ExtraBold, color = Color(0xFF171C1F))
+            }
+        }
         OutlinedButton(
             onClick = { setMessage("اللعب الفردي غير متاح في هذه النسخة؛ اختر اللعب عبر الإنترنت للانضمام إلى اللاعبين.") },
             modifier = Modifier.weight(1f).height(58.dp),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, Color(0xFF91A8B2))
-        ) { Text("OFFLINE", fontWeight = FontWeight.Bold, color = TextPrimary) }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                WolfCastleIcon(WolfIcon.WOLVES, Modifier.size(22.dp))
+                Text("OFFLINE", fontWeight = FontWeight.Bold, color = TextPrimary)
+            }
+        }
     }
     Spacer(Modifier.height(10.dp))
     OutlinedButton(
@@ -406,7 +416,7 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
         shape = RoundedCornerShape(13.dp),
         border = BorderStroke(1.dp, Border)
     ) {
-        Icon(Icons.Outlined.PersonAdd, contentDescription = null, tint = Color(0xFFDCE7EB))
+        WolfCastleIcon(WolfIcon.FRIENDS, Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
         Text("إضافة أصدقاء", color = TextPrimary)
     }
@@ -434,8 +444,18 @@ private fun QuickAction(title: String, icon: ImageVector, modifier: Modifier, on
 
 @Composable
 private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
+    val sectionIcon = when {
+        title.contains("الغرف") -> WolfIcon.CASTLE
+        title.contains("الأصدقاء") -> WolfIcon.FRIENDS
+        title.contains("الإنجازات") -> WolfIcon.TROPHY
+        title.contains("الملف") -> WolfIcon.PROFILE
+        else -> WolfIcon.MOON
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WolfCastleIcon(sectionIcon, Modifier.size(22.dp))
+            Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
         TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
             Text(action, color = Color(0xFFDCE7EB), fontSize = 11.sp)
         }
