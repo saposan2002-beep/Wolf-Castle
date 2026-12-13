@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.wolvesville.voice"
+        applicationId = "com.wolfcastle.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
