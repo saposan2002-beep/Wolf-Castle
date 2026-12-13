@@ -45,7 +45,7 @@ class WolfCastleAuthRepository {
         // Hosted Supabase projects commonly require email confirmation.
         // In that case signUp succeeds but intentionally returns no active session.
         if (client.auth.currentUserOrNull() == null) {
-            error("تم إنشاء طلب الحساب بنجاح. افتح رسالة التأكيد التي أرسلناها إلى بريدك الإلكتروني، ثم ارجع وسجّل الدخول.")
+            error("لم تُنشأ جلسة بعد التسجيل. قد يكون البريد مسجلاً بالفعل أو يحتاج إلى تأكيد. انتقل إلى تسجيل الدخول، أو استخدم استعادة كلمة المرور إذا نسيت كلمة المرور.")
         }
         return loadMyProfile()
     }
