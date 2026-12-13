@@ -1,4 +1,5 @@
 name: Isolated pending-action SQL tests
+# Includes the production phase-resume path.
 
 on:
   workflow_dispatch:
