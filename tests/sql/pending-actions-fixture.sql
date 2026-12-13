@@ -102,8 +102,8 @@ CREATE OR REPLACE FUNCTION public._alive(p_sid uuid, p_uid uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
-  select exists(select 1 from public.session_players where session_id=p_sid and user_id=p_uid and alive) $function$
+AS $function$;
+  select exists(select 1 from public.session_players where session_id=p_sid and user_id=p_uid and alive) $function$;
 
 
 CREATE OR REPLACE FUNCTION public._name(p_uid uuid)
@@ -111,8 +111,8 @@ CREATE OR REPLACE FUNCTION public._name(p_uid uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
-  select display_name from public.profiles where id=p_uid $function$
+AS $function$;
+  select display_name from public.profiles where id=p_uid $function$;
 
 
 CREATE OR REPLACE FUNCTION public._rk(p_sid uuid, p_uid uuid)
@@ -120,8 +120,8 @@ CREATE OR REPLACE FUNCTION public._rk(p_sid uuid, p_uid uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
-  select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $function$
+AS $function$;
+  select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $function$;
 
 
 CREATE OR REPLACE FUNCTION public._die(p_sid uuid, p_round integer, p_uid uuid, p_cause text, p_by uuid DEFAULT NULL::uuid)
@@ -129,7 +129,7 @@ CREATE OR REPLACE FUNCTION public._die(p_sid uuid, p_round integer, p_uid uuid, 
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $function$;
 declare
   nm text;
   rk text;
@@ -224,7 +224,7 @@ begin
   end if;
   return true;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public._team_of(p_key text)
@@ -232,8 +232,8 @@ CREATE OR REPLACE FUNCTION public._team_of(p_key text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
-  select case when p_key='werewolf' then 'wolves' when (select faction from public.role_catalog where key=p_key)='village' then 'village' else p_key end $function$
+AS $function$;
+  select case when p_key='werewolf' then 'wolves' when (select faction from public.role_catalog where key=p_key)='village' then 'village' else p_key end $function$;
 
 
 CREATE OR REPLACE FUNCTION public._check_win(p_sid uuid)
@@ -241,7 +241,7 @@ CREATE OR REPLACE FUNCTION public._check_win(p_sid uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $function$;
 declare
   a integer;
   w integer;
@@ -327,7 +327,7 @@ begin
 
   return null;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public._finish(p_sid uuid, p_win text, p_only uuid[] DEFAULT NULL::uuid[])
@@ -335,7 +335,7 @@ CREATE OR REPLACE FUNCTION public._finish(p_sid uuid, p_win text, p_only uuid[] 
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $function$;
 declare ids uuid[] := '{}'; ang uuid[]; rid uuid; rnd int; msg text;
 begin
   if p_win='wolves' then
@@ -359,7 +359,7 @@ begin
     when 'serial_killer' then 'فاز القاتل المتسلسل!' when 'arsonist' then 'فاز الحارق!' else 'انتهت المباراة بلا فائز.' end;
   insert into public.game_events(session_id,round_no,kind,message) values(p_sid,rnd,'win',msg);
   if cardinality(ang)>0 then insert into public.game_events(session_id,round_no,kind,message) values(p_sid,rnd,'win','نجح الملاك الحارس في مهمته وفاز أيضاً.'); end if;
-end $function$
+end $function$;
 
 
 CREATE OR REPLACE FUNCTION public._advance(p_sid uuid, p_force boolean)
@@ -367,7 +367,7 @@ CREATE OR REPLACE FUNCTION public._advance(p_sid uuid, p_force boolean)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+AS $function$;
 declare
   s public.game_sessions%rowtype;
   rm public.rooms%rowtype;
@@ -614,13 +614,13 @@ begin
     return;
   end if;
 end;
-$function$
+$function$;
 
 
 -- Mirrors the production resolver body inspected on 2026-12-13.
 create or replace function public.resolve_pending_action(p_sid uuid,p_action_id bigint,p_target uuid)
 returns void language plpgsql security definer set search_path=public
-as $function$
+as $function$;
 declare
   pa public.pending_actions%rowtype;
   s public.game_sessions%rowtype;
