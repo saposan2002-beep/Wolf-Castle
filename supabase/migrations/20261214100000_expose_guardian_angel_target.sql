@@ -1,5 +1,5 @@
 -- Expose only the assigned protection target to the authenticated player's own role view.
--- The target is already stored privately in role_payload and used by submit_night_action.
+-- Require current session membership before reading any private role data.
 create or replace function public.my_role(p_sid uuid)
 returns jsonb
 language plpgsql
@@ -12,6 +12,10 @@ declare
   mates jsonb := '[]'::jsonb;
   guardian_target uuid;
 begin
+  if auth.uid() is null or not public.is_session_member(p_sid) then
+    raise exception 'غير مسموح';
+  end if;
+
   select role_key,
          case when role_key='guardian_angel'
               then nullif(role_payload->>'target','')::uuid
@@ -38,3 +42,6 @@ begin
   return jsonb_build_object('role',r,'mates',mates);
 end;
 $function$;
+
+revoke all on function public.my_role(uuid) from public, anon;
+grant execute on function public.my_role(uuid) to authenticated;
