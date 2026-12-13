@@ -20,7 +20,7 @@ grant usage on schema auth to authenticated, anon;
 grant execute on function auth.uid() to authenticated, anon;
 
 create table public.rooms (
- id uuid primary key, status text not null default 'playing',
+ id uuid primary key, host_id uuid, status text not null default 'playing',
  discussion_seconds integer not null default 120,
  voting_seconds integer not null default 30,
  night_seconds integer not null default 60,
@@ -34,7 +34,15 @@ create table public.game_sessions (
  advance_calls integer not null default 0
 );
 create table public.profiles (id uuid primary key, display_name text not null);
-create table public.role_catalog (key text primary key, faction text);
+create table public.role_catalog (key text primary key, faction text, name_ar text, max_count integer not null default 1, auto_fill boolean not null default false, implemented boolean not null default false, sort integer not null default 100, min_count integer not null default 0);
+
+create table public.room_members(room_id uuid not null,user_id uuid not null,primary key(room_id,user_id));
+create table public.room_setup(
+ room_id uuid primary key, random_mode boolean not null default false,
+ counts jsonb not null default '{"werewolf":1,"seer":1,"doctor":1,"witch":0}'::jsonb,
+ updated_at timestamptz not null default now(), enabled text[] not null default '{}'
+);
+
 create table public.game_votes (
  session_id uuid not null, round_no integer not null, voter_id uuid not null,
  target_id uuid not null, created_at timestamptz not null default now(),
@@ -616,6 +624,82 @@ begin
 end;
 $function$;
 
+
+CREATE OR REPLACE FUNCTION public.save_room_setup(p_room uuid, p_random boolean, p_counts jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare k text; v jsonb; cat public.role_catalog%rowtype; clean jsonb := '{}'::jsonb;
+begin
+  if not exists(select 1 from public.rooms where id=p_room and host_id=auth.uid() and status='waiting') then raise exception 'هذه الصفحة لسيد الغرفة فقط، قبل بدء المباراة'; end if;
+  if p_counts is null or jsonb_typeof(p_counts)<>'object' then raise exception 'إعدادات الأدوار غير صالحة'; end if;
+  for k, v in select * from jsonb_each(p_counts) loop
+    select * into cat from public.role_catalog where key=k;
+    if not found then raise exception 'دور غير معروف'; end if;
+    if cat.auto_fill then continue; end if;
+    if jsonb_typeof(v)<>'number' or (v#>>'{}')::numeric<>trunc((v#>>'{}')::numeric) then raise exception 'عدد غير صالح للدور «%»', cat.name_ar; end if;
+    if (v#>>'{}')::int < 0 or (v#>>'{}')::int > cat.max_count then raise exception 'عدد غير مسموح للدور «%» (الحد الأقصى %)', cat.name_ar, cat.max_count; end if;
+    clean := clean || jsonb_build_object(k, (v#>>'{}')::int);
+  end loop;
+  insert into public.room_setup(room_id,random_mode,counts,updated_at) values(p_room, coalesce(p_random,false), clean, now())
+  on conflict (room_id) do update set random_mode=excluded.random_mode, counts=excluded.counts, updated_at=now();
+  return jsonb_build_object('random_mode',coalesce(p_random,false),'counts',clean);
+end; $function$
+;
+
+CREATE OR REPLACE FUNCTION public.start_game(p_room_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare rm public.rooms%rowtype; st public.room_setup%rowtype; chk jsonb; counts jsonb; rnd boolean; ids uuid[]; n int; w int; wolves int;
+        sid uuid; i int; j int; c int; idx int; cat record; pool text[] := '{}'::text[]; allroles text[];
+begin
+  select * into rm from public.rooms where id=p_room_id for update;
+  if not found or rm.host_id<>auth.uid() or rm.status<>'waiting' then raise exception 'غير مسموح بالبدء'; end if;
+  chk := public.check_room_setup(p_room_id, true);
+  if not (chk->>'ok')::boolean then raise exception '%', chk->'errors'->>0; end if;
+  select * into st from public.room_setup where room_id=p_room_id;
+  counts := coalesce(st.counts,'{"werewolf":1,"seer":1,"doctor":1,"witch":0}'::jsonb); rnd := coalesce(st.random_mode,false);
+  select array_agg(user_id order by gen_random_uuid()) into ids from public.room_members where room_id=p_room_id;
+  n := cardinality(ids);
+  w := least(coalesce((counts->>'werewolf')::int,1),2);
+  if rnd then
+    wolves := case when n>=6 then 1 + public._secure_int(w-1) else 1 end;
+    for cat in select key from public.role_catalog where implemented and not auto_fill and key<>'werewolf' and coalesce((counts->>key)::int,0)>0 order by sort loop
+      c := public._secure_int((counts->>cat.key)::int);
+      for j in 1..c loop pool := array_append(pool, cat.key); end loop;
+    end loop;
+    while wolves + cardinality(pool) > n loop
+      idx := 1 + public._secure_int(cardinality(pool)-1);
+      pool := pool[1:idx-1] || pool[idx+1:cardinality(pool)];
+    end loop;
+  else
+    wolves := (chk->'summary'->>'wolves')::int;
+    for cat in select key from public.role_catalog where implemented and not auto_fill and key<>'werewolf' and coalesce((counts->>key)::int,0)>0 order by sort loop
+      for j in 1..(counts->>cat.key)::int loop pool := array_append(pool, cat.key); end loop;
+    end loop;
+  end if;
+  allroles := array_fill('werewolf'::text, array[wolves]) || pool;
+  while cardinality(allroles) < n loop allroles := array_append(allroles,'villager'); end loop;
+  insert into public.game_sessions(room_id,phase,phase_ends_at) values(p_room_id,'night',now()+make_interval(secs=>rm.night_seconds)) returning id into sid;
+  for i in 1..n loop
+    insert into public.private_player_roles(session_id,user_id,role_key,role_payload)
+    values(sid,ids[i],allroles[i], case when allroles[i]='witch' then '{"sleep_used":false,"poison_used":false}'::jsonb else '{}'::jsonb end);
+  end loop;
+  update public.private_player_roles r
+  set role_payload=jsonb_build_object('target',(select x from unnest(ids) x where x<>r.user_id order by gen_random_uuid() limit 1))
+  where r.session_id=sid and r.role_key='guardian_angel';
+  insert into public.session_players(session_id,user_id,seat_no)
+  select sid, user_id, row_number() over(order by seat_no) from public.room_members where room_id=p_room_id;
+  insert into public.game_events(session_id,round_no,kind,message) values(sid,1,'start','بدأت اللعبة. حلّ الليل الأول.');
+  update public.rooms set status='playing' where id=p_room_id;
+  return sid;
+end; $function$
+;
 
 -- Mirrors the production resolver body inspected on 2026-12-13.
 create or replace function public.resolve_pending_action(p_sid uuid,p_action_id bigint,p_target uuid)
