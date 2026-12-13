@@ -181,6 +181,7 @@ fun GameDiscussionVoiceControls(
                         put("session_id", sessionId)
                     }
                 ).body<GameVoiceSyncResponse>()
+                if (!syncResult.ok) error("تعذر تحديث صلاحيات الصوت على الخادم.")
                 serverAllowsPublish = syncResult.can_publish
                 lastSyncedPhase = phase
                 message = if (phaseAllowsDiscussion) {
@@ -191,11 +192,21 @@ fun GameDiscussionVoiceControls(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                if (!phaseAllowsDiscussion) {
-                    serverAllowsPublish = false
-                    microphoneEnabled = false
+                // If permissions cannot be synchronized, disconnect rather than
+                // risk retaining a stale publish grant from the previous phase.
+                try {
+                    liveRoom?.disconnect()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Local state is still cleared below.
                 }
-                message = "تعذر مزامنة صلاحيات الصوت: " + (e.message?.take(100) ?: "خطأ بالخادم")
+                liveRoom = null
+                connected = false
+                microphoneEnabled = false
+                serverAllowsPublish = false
+                message = "تعذرت مزامنة صلاحيات الصوت، لذلك فُصل الاتصال احتياطياً. " +
+                    (e.message?.take(80) ?: "خطأ بالخادم")
             }
         }
     }
