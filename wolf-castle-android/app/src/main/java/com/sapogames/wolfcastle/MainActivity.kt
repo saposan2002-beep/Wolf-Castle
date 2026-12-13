@@ -430,10 +430,11 @@ private fun ProfilePreview(
 ) {
     val scope = rememberCoroutineScope()
     var playerName by remember(initialProfile?.id, initialProfile?.displayName) { mutableStateOf(initialProfile?.displayName ?: "لاعب جديد") }
-    var bio by remember { mutableStateOf("أهلاً بك في عالمي!") }
-    var selectedFrame by remember { mutableStateOf("هالة بنفسجية") }
-    var selectedCover by remember { mutableStateOf("قلعة الليل") }
-    var selectedTitle by remember { mutableStateOf("رحّالة جديد") }
+    var bio by remember(initialProfile?.id, initialProfile?.bio) { mutableStateOf(initialProfile?.bio ?: "أهلاً بك في عالمي!") }
+    var avatarEmoji by remember(initialProfile?.id, initialProfile?.avatarEmoji) { mutableStateOf(initialProfile?.avatarEmoji ?: "🐺") }
+    var selectedFrame by remember(initialProfile?.id, initialProfile?.avatarFrame) { mutableStateOf(initialProfile?.avatarFrame ?: "هالة بنفسجية") }
+    var selectedCover by remember(initialProfile?.id, initialProfile?.coverTheme) { mutableStateOf(initialProfile?.coverTheme ?: "قلعة الليل") }
+    var selectedTitle by remember(initialProfile?.id, initialProfile?.playerTitle) { mutableStateOf(initialProfile?.playerTitle ?: "رحّالة جديد") }
     var status by remember { mutableStateOf("") }
 
     Text("ملفي الشخصي", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -456,7 +457,7 @@ private fun ProfilePreview(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(modifier = Modifier.size(76.dp), shape = RoundedCornerShape(25.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(2.dp, if (selectedFrame == "هالة بنفسجية") Violet else Blue)) {
-                    Box(contentAlignment = Alignment.Center) { Text("狼", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
+                    Box(contentAlignment = Alignment.Center) { Text(avatarEmoji, color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
@@ -505,11 +506,13 @@ private fun ProfilePreview(
         )
     )
     Spacer(Modifier.height(16.dp))
-    ProfileChoiceSection("إطار الصورة", listOf("هالة بنفسجية", "إطار أزرق"), selectedFrame) { selectedFrame = it; status = "تم تغيير معاينة الإطار." }
+    ProfileChoiceSection("الصورة الرمزية", listOf("🐺", "🌙", "🦊", "🛡"), avatarEmoji) { avatarEmoji = it; status = "تم تغيير الصورة الرمزية." }
     Spacer(Modifier.height(13.dp))
-    ProfileChoiceSection("غلاف الملف", listOf("قلعة الليل", "الغابة الضبابية"), selectedCover) { selectedCover = it; status = "تم تغيير معاينة الغلاف." }
+    ProfileChoiceSection("إطار الصورة", listOf("هالة بنفسجية", "إطار أزرق"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
     Spacer(Modifier.height(13.dp))
-    ProfileChoiceSection("اللقب", listOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال"), selectedTitle) { selectedTitle = it; status = "تم اختيار اللقب للمعاينة." }
+    ProfileChoiceSection("غلاف الملف", listOf("قلعة الليل", "الغابة الضبابية"), selectedCover) { selectedCover = it; status = "تم تغيير الغلاف." }
+    Spacer(Modifier.height(13.dp))
+    ProfileChoiceSection("اللقب", listOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال"), selectedTitle) { selectedTitle = it; status = "تم اختيار اللقب." }
     Spacer(Modifier.height(14.dp))
     Button(
         onClick = {
@@ -517,11 +520,11 @@ private fun ProfilePreview(
                 status = "هذه معاينة فقط. سجّل الدخول لحفظ الملف الشخصي."
             } else {
                 scope.launch {
-                    status = "جارٍ حفظ اسم اللاعب..."
+                    status = "جارٍ حفظ الملف الشخصي..."
                     try {
-                        val updated = WolfCastleAuthRepository().updateDisplayName(playerName)
+                        val updated = WolfCastleAuthRepository().updateProfile(playerName, bio, avatarEmoji, selectedFrame, selectedCover, selectedTitle)
                         onProfileUpdated(updated)
-                        status = "تم حفظ اسم اللاعب في حسابك."
+                        status = "تم حفظ بيانات ملفك الشخصي في حسابك."
                     } catch (error: Exception) {
                         status = error.message?.take(180) ?: "تعذر حفظ الملف الشخصي."
                     }
@@ -530,7 +533,7 @@ private fun ProfilePreview(
         },
         modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet),
         shape = RoundedCornerShape(14.dp)
-    ) { Text("حفظ اسم اللاعب") }
+    ) { Text("حفظ الملف الشخصي") }
     if (status.isNotBlank()) {
         Spacer(Modifier.height(9.dp))
         Text(status, color = Color(0xFFFFD38A), fontSize = 11.sp)
@@ -544,7 +547,7 @@ private fun ProfilePreview(
         AchievementTile("★", "مستكشف", Modifier.weight(1f))
     }
     Spacer(Modifier.height(8.dp))
-    Text("العناصر المعروضة تجريبية، ولا تمنح أي أفضلية داخل المباراة.", color = TextSecondary, fontSize = 10.sp)
+    Text("العناصر التجميلية لا تمنح أي أفضلية داخل المباراة.", color = TextSecondary, fontSize = 10.sp)
 }
 
 @Composable
