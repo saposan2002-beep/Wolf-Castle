@@ -4,6 +4,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.functions.Functions
+import io.github.jan.supabase.realtime.Realtime
 
 /**
  * Public mobile client only. The publishable key is supplied by the build environment;
@@ -18,6 +19,7 @@ object WolfCastleBackend {
             install(Auth)
             install(Postgrest)
             install(Functions)
+            install(Realtime)
         }
     }
 
