@@ -1,2 +1,5 @@
 [functions.voice-permission-sync]
 verify_jwt = false
+
+[functions.livekit-token]
+verify_jwt = true
