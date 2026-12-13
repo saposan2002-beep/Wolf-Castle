@@ -12,6 +12,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
@@ -20,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -29,14 +35,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private val Night950 = Color(0xFF080B16)
-private val Night900 = Color(0xFF0D1222)
-private val Surface800 = Color(0xFF151D32)
-private val Violet = Color(0xFF8B5CF6)
-private val Blue = Color(0xFF438BFA)
-private val TextPrimary = Color(0xFFF4F6FF)
-private val TextSecondary = Color(0xFFA7B0C5)
-private val Border = Color(0xFF303B55)
+private val Night950 = Color(0xFF131E26)
+private val Night900 = Color(0xFF1A2A34)
+private val Surface800 = Color(0xFF22343F)
+private val Violet = Color(0xFFDCE7EB)
+private val Blue = Color(0xFF91A8B2)
+private val TextPrimary = Color(0xFFF1F5F6)
+private val TextSecondary = Color(0xFFB0C0C7)
+private val Border = Color(0xFF405663)
 
 private enum class AuthPage { LOGIN, REGISTER, RECOVERY }
 private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE }
@@ -107,7 +113,7 @@ private fun WolfCastleAuth(
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF17152F), Night950, Night900, Color(0xFF080D1C)))
+            Brush.verticalGradient(listOf(Color(0xFF2A3E4C), Color(0xFF1B2D37), Night950, Color(0xFF101A21)))
         ).padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -122,7 +128,7 @@ private fun WolfCastleAuth(
                 border = BorderStroke(1.dp, Violet.copy(alpha = .45f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("狼", color = TextPrimary, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                    Text("🌙", color = TextPrimary, fontSize = 38.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -222,20 +228,20 @@ private fun WolfCastleAuth(
                     when (page) {
                         AuthPage.LOGIN -> {
                             TextButton(onClick = { page = AuthPage.RECOVERY; notice = "" }, modifier = Modifier.fillMaxWidth()) {
-                                Text("نسيت كلمة المرور؟", color = Color(0xFFC3B3FF))
+                                Text("نسيت كلمة المرور؟", color = Color(0xFFDCE7EB))
                             }
                             TextButton(onClick = { page = AuthPage.REGISTER; notice = "" }, modifier = Modifier.fillMaxWidth()) {
-                                Text("ليس لديك حساب؟ إنشاء حساب جديد", color = Color(0xFFC3B3FF))
+                                Text("ليس لديك حساب؟ إنشاء حساب جديد", color = Color(0xFFDCE7EB))
                             }
                             TextButton(onClick = onPreview, modifier = Modifier.fillMaxWidth()) {
                                 Text("معاينة الواجهة الرئيسية (تجريبي)", color = TextSecondary)
                             }
                         }
                         AuthPage.REGISTER -> TextButton(onClick = { page = AuthPage.LOGIN; notice = "" }, modifier = Modifier.fillMaxWidth()) {
-                            Text("لديك حساب بالفعل؟ تسجيل الدخول", color = Color(0xFFC3B3FF))
+                            Text("لديك حساب بالفعل؟ تسجيل الدخول", color = Color(0xFFDCE7EB))
                         }
                         AuthPage.RECOVERY -> TextButton(onClick = { page = AuthPage.LOGIN; notice = "" }, modifier = Modifier.fillMaxWidth()) {
-                            Text("العودة إلى تسجيل الدخول", color = Color(0xFFC3B3FF))
+                            Text("العودة إلى تسجيل الدخول", color = Color(0xFFDCE7EB))
                         }
                     }
                 }
@@ -257,7 +263,7 @@ private fun WolfCastleHome(
 
     Column(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF17152F), Night950, Night900))
+            Brush.verticalGradient(listOf(Color(0xFF2A3E4C), Color(0xFF1B2D37), Night950))
         )
     ) {
         Column(
@@ -269,17 +275,17 @@ private fun WolfCastleHome(
                     Text(profile?.let { "مرحباً " + it.displayName } ?: "مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
                 }
                 Surface(shape = RoundedCornerShape(16.dp), color = Violet.copy(alpha = .18f), border = BorderStroke(1.dp, Violet.copy(alpha = .45f))) {
-                    Text("狼", modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = TextPrimary, fontSize = 25.sp)
+                    Text("🌙", modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = TextPrimary, fontSize = 25.sp)
                 }
             }
             Spacer(Modifier.height(18.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF3B2B17).copy(alpha = .55f),
-                border = BorderStroke(1.dp, Color(0xFFB78A49).copy(alpha = .45f))
+                color = Color(0xFF263640).copy(alpha = .55f),
+                border = BorderStroke(1.dp, Color(0xFF718995).copy(alpha = .45f))
             ) {
-                Text("هذه معاينة تصميمية ببيانات تجريبية؛ لا توجد غرف أو أصدقاء متصلون فعلياً بعد.", modifier = Modifier.padding(12.dp), color = Color(0xFFFFDDAA), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("هذه معاينة تصميمية ببيانات تجريبية؛ لا توجد غرف أو أصدقاء متصلون فعلياً بعد.", modifier = Modifier.padding(12.dp), color = Color(0xFFD5E0E4), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(20.dp))
 
@@ -290,11 +296,11 @@ private fun WolfCastleHome(
                 HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
             }
         }
-        NavigationBar(containerColor = Color(0xFF10182A), contentColor = TextPrimary) {
-            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { Text("⌂", fontSize = 20.sp) }, label = { Text("الرئيسية", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { Text("♜", fontSize = 20.sp) }, label = { Text("الغرف", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { Text("♧", fontSize = 20.sp) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("ملفي", fontSize = 10.sp) })
+        NavigationBar(containerColor = Color(0xFF172630), contentColor = TextPrimary) {
+            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { Icon(Icons.Outlined.Home, contentDescription = "الرئيسية") }, label = { Text("الرئيسية", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { Icon(Icons.Outlined.MeetingRoom, contentDescription = "الغرف") }, label = { Text("الغرف", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { Icon(Icons.Outlined.Groups, contentDescription = "الأصدقاء") }, label = { Text("الأصدقاء", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { Icon(Icons.Outlined.AccountCircle, contentDescription = "ملفي") }, label = { Text("ملفي", fontSize = 10.sp) })
         }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
             Text(if (profile == null) "العودة إلى شاشة الدخول التجريبية" else "تسجيل الخروج", color = TextSecondary, fontSize = 11.sp)
@@ -311,13 +317,13 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF302451),
+        color = Color(0xFF2A3E4C),
         border = BorderStroke(1.dp, Violet.copy(alpha = .55f))
     ) {
         Column(Modifier.padding(20.dp)) {
             Text("ليلة الذئاب", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("أنشئ غرفة خاصة أو انضم إلى لاعبين جدد في غرفة عامة.", color = Color(0xFFD6CFF0), fontSize = 12.sp)
+            Text("أنشئ غرفة خاصة أو انضم إلى لاعبين جدد في غرفة عامة.", color = Color(0xFFD5E0E4), fontSize = 12.sp)
             Spacer(Modifier.height(16.dp))
             Button(onClick = { openTab(HomeTab.ROOMS); setMessage("اختيار إنشاء غرفة تجريبي فقط؛ لم يتم إنشاء غرفة على الخادم.") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(14.dp)) {
                 Text("ابدأ اللعب")
@@ -326,8 +332,8 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
     }
     Spacer(Modifier.height(18.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuickAction("إنشاء غرفة", "＋", Modifier.weight(1f)) { openTab(HomeTab.ROOMS); setMessage("إنشاء الغرفة غير متصل بالخادم بعد.") }
-        QuickAction("دعوة صديق", "♧", Modifier.weight(1f)) { openTab(HomeTab.FRIENDS) }
+        QuickAction("إنشاء غرفة", Icons.Outlined.MeetingRoom, Modifier.weight(1f)) { openTab(HomeTab.ROOMS); setMessage("إنشاء الغرفة غير متصل بالخادم بعد.") }
+        QuickAction("دعوة صديق", Icons.Outlined.PersonAdd, Modifier.weight(1f)) { openTab(HomeTab.FRIENDS) }
     }
     if (message.isNotBlank()) {
         Spacer(Modifier.height(10.dp))
@@ -346,10 +352,10 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
 }
 
 @Composable
-private fun QuickAction(title: String, symbol: String, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickAction(title: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier.height(82.dp), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Border)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(symbol, color = Color(0xFFC3B3FF), fontSize = 22.sp)
+            Icon(icon, contentDescription = title, tint = Color(0xFFDCE7EB), modifier = Modifier.size(23.dp))
             Text(title, color = TextPrimary, fontSize = 12.sp)
         }
     }
@@ -360,7 +366,7 @@ private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
-            Text(action, color = Color(0xFFC3B3FF), fontSize = 11.sp)
+            Text(action, color = Color(0xFFDCE7EB), fontSize = 11.sp)
         }
     }
 }
@@ -370,7 +376,7 @@ private fun PreviewRoomCard(name: String, details: String, status: String) {
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(modifier = Modifier.size(43.dp), shape = RoundedCornerShape(13.dp), color = Violet.copy(alpha = .18f)) {
-                Box(contentAlignment = Alignment.Center) { Text("♜", color = Color(0xFFD3C4FF), fontSize = 22.sp) }
+                Box(contentAlignment = Alignment.Center) { Text("♜", color = Color(0xFFC8D7DD), fontSize = 22.sp) }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -599,13 +605,13 @@ private fun ProfilePreview(
         Column(Modifier.padding(18.dp)) {
             Box(
                 Modifier.fillMaxWidth().height(112.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFF33265B), Color(0xFF172B4B), Color(0xFF10182A))),
+                    Brush.linearGradient(listOf(Color(0xFF526B78), Color(0xFF2A3E4C), Color(0xFF172630))),
                     RoundedCornerShape(16.dp)
                 ),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("♜  WOLF CASTLE  ♜", color = Color(0xFFD8CCFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("☾  WOLF CASTLE  ☽", color = Color(0xFFE2EAED), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(selectedCover, color = TextSecondary, fontSize = 10.sp)
                 }
             }
@@ -619,7 +625,7 @@ private fun ProfilePreview(
                     Text(playerName, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text("معرّف اللاعب: " + (initialProfile?.playerId ?: "معاينة"), color = TextSecondary, fontSize = 10.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("「$selectedTitle」", color = Color(0xFFC3B3FF), fontSize = 11.sp)
+                    Text("「$selectedTitle」", color = Color(0xFFDCE7EB), fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -727,7 +733,7 @@ private fun ProfileChoiceSection(heading: String, choices: List<String>, selecte
 private fun AchievementTile(symbol: String, title: String, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = RoundedCornerShape(14.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Column(Modifier.padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(symbol, fontSize = 22.sp, color = Color(0xFFD7C7FF))
+            Text(symbol, fontSize = 22.sp, color = Color(0xFFDCE7EB))
             Spacer(Modifier.height(5.dp))
             Text(title, color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
         }
@@ -746,7 +752,7 @@ private fun ProfileStat(label: String, value: String) {
 private fun EmptyState(title: String, description: String) {
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("♧", color = Color(0xFFC3B3FF), fontSize = 30.sp)
+            Text("♧", color = Color(0xFFDCE7EB), fontSize = 30.sp)
             Spacer(Modifier.height(8.dp))
             Text(title, color = TextPrimary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
