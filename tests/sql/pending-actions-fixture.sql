@@ -19,13 +19,28 @@ $$;
 grant usage on schema auth to authenticated, anon;
 grant execute on function auth.uid() to authenticated, anon;
 
-create table public.game_sessions (
-  id uuid primary key,
-  phase text not null,
-  round_no integer not null default 1,
-  phase_ends_at timestamptz not null default now(),
-  advance_calls integer not null default 0
+create table public.rooms (
+ id uuid primary key, status text not null default 'playing',
+ discussion_seconds integer not null default 120,
+ voting_seconds integer not null default 30,
+ night_seconds integer not null default 60,
+ tie_rule text not null default 'none'
 );
+create table public.game_sessions (
+ id uuid primary key, room_id uuid, phase text not null,
+ round_no integer not null default 1, phase_ends_at timestamptz not null default now(),
+ phase_started_at timestamptz not null default now(), revoted boolean not null default false,
+ winner text, winner_users uuid[] not null default '{}', next_phase text, prot uuid[] not null default '{}',
+ advance_calls integer not null default 0
+);
+create table public.profiles (id uuid primary key, display_name text not null);
+create table public.role_catalog (key text primary key, faction text);
+create table public.game_votes (
+ session_id uuid not null, round_no integer not null, voter_id uuid not null,
+ target_id uuid not null, created_at timestamptz not null default now(),
+ primary key(session_id,round_no,voter_id)
+);
+
 create table public.session_players (
   session_id uuid not null,
   user_id uuid not null,
@@ -70,7 +85,8 @@ create table public.player_marks (
   user_id uuid not null,
   kind text not null,
   by_user uuid,
-  round_no integer
+  round_no integer,
+  unique(session_id,user_id,kind,by_user)
 );
 alter table public.pending_actions enable row level security;
 
@@ -81,25 +97,39 @@ as $$
                 where session_id=p_sid and user_id=auth.uid())
 $$;
 
-create or replace function public._alive(p_sid uuid,p_uid uuid)
-returns boolean language sql stable security definer set search_path=public
-as $$
-  select exists(select 1 from public.session_players
-                where session_id=p_sid and user_id=p_uid and alive)
-$$;
+CREATE OR REPLACE FUNCTION public._alive(p_sid uuid, p_uid uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists(select 1 from public.session_players where session_id=p_sid and user_id=p_uid and alive) $function$
 
-create or replace function public._name(p_uid uuid)
-returns text language sql stable security definer set search_path=public
-as $body$ select p_uid::text $body$;
 
-create or replace function public._rk(p_sid uuid,p_uid uuid)
-returns text language sql stable security definer set search_path=public
-as $body$ select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $body$;
+CREATE OR REPLACE FUNCTION public._name(p_uid uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select display_name from public.profiles where id=p_uid $function$
 
--- Exact production _die body read from Supabase on 2026-12-13.
-create or replace function public._die(p_sid uuid,p_round integer,p_uid uuid,p_cause text,p_by uuid default null)
-returns boolean language plpgsql security definer set search_path=public
-as $function$
+
+CREATE OR REPLACE FUNCTION public._rk(p_sid uuid, p_uid uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select role_key from public.private_player_roles where session_id=p_sid and user_id=p_uid $function$
+
+
+CREATE OR REPLACE FUNCTION public._die(p_sid uuid, p_round integer, p_uid uuid, p_cause text, p_by uuid DEFAULT NULL::uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare
   nm text;
   rk text;
@@ -108,22 +138,29 @@ declare
   msg text;
   guard_id uuid;
 begin
+  -- A hunter shot during the same night is stopped by active protection.
   if p_cause='shot' and exists(select 1 from public.game_sessions where id=p_sid and phase='night' and round_no=p_round) then
     if exists(select 1 from public.night_actions where session_id=p_sid and round_no=p_round and target_id=p_uid and action in ('protect','angel_guard')) or exists(select 1 from public.night_actions na join public.session_players bg on bg.session_id=na.session_id and bg.user_id=na.actor_id and bg.alive where na.session_id=p_sid and na.round_no=p_round and na.target_id=p_uid and na.action='guard') then
-      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','نجا الهدف من الحماية الليلية.');
+      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','نجا الهدف من الطلقة الأخيرة بفضل الحماية الليلية.');
       return false;
     end if;
     if exists(select 1 from public.night_actions na join public.private_player_roles pr on pr.session_id=na.session_id and pr.user_id=na.actor_id where na.session_id=p_sid and na.round_no=p_round and na.action='bless' and na.target_id=p_uid and not coalesce((pr.role_payload->>'blessing_blocked')::boolean,false)) then
-      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','أوقفت البركة الطلقة الأخيرة.');
+      insert into public.game_events(session_id,round_no,kind,message) values(p_sid,p_round,'protect','أوقفت البركة المقدسة الطلقة الأخيرة.');
       return false;
     end if;
   end if;
+  -- Bodyguard takes a wolf attack aimed at the protected player.
   if p_cause='wolf' then
     select na.actor_id into guard_id
     from public.night_actions na
-    join public.session_players bg on bg.session_id=na.session_id and bg.user_id=na.actor_id and bg.alive
-    where na.session_id=p_sid and na.round_no=p_round and na.action='guard' and na.target_id=p_uid
+    join public.session_players bg
+      on bg.session_id=na.session_id and bg.user_id=na.actor_id and bg.alive
+    where na.session_id=p_sid
+      and na.round_no=p_round
+      and na.action='guard'
+      and na.target_id=p_uid
     limit 1;
+
     if guard_id is not null then
       perform public._die(p_sid,p_round,guard_id,'guard',p_uid);
       insert into public.game_events(session_id,round_no,kind,message)
@@ -132,7 +169,8 @@ begin
     end if;
   end if;
 
-  update public.session_players set alive=false
+  update public.session_players
+  set alive=false
   where session_id=p_sid and user_id=p_uid and alive;
   if not found then return false; end if;
 
@@ -151,7 +189,8 @@ begin
     values(p_sid,p_round,'death',msg);
   end if;
 
-  delete from public.player_marks where session_id=p_sid and user_id=p_uid and kind='fuel';
+  delete from public.player_marks
+  where session_id=p_sid and user_id=p_uid and kind='fuel';
 
   rk := public._rk(p_sid,p_uid);
   if rk='hunter' then
@@ -175,22 +214,408 @@ begin
     perform public._die(p_sid,p_round,partner,'love',p_uid);
   end loop;
 
-  if exists(select 1 from public.pending_actions where session_id=p_sid and not resolved) then
+  if exists(
+    select 1 from public.pending_actions
+    where session_id=p_sid and not resolved
+  ) then
     update public.game_sessions
     set phase_ends_at=greatest(phase_ends_at,now()+interval '25 seconds')
     where id=p_sid;
   end if;
   return true;
 end;
-$function$;
+$function$
 
-create or replace function public._advance(p_sid uuid,p_force boolean)
-returns void language plpgsql security definer set search_path=public
-as $$
+
+CREATE OR REPLACE FUNCTION public._team_of(p_key text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case when p_key='werewolf' then 'wolves' when (select faction from public.role_catalog where key=p_key)='village' then 'village' else p_key end $function$
+
+
+CREATE OR REPLACE FUNCTION public._check_win(p_sid uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  a integer;
+  w integer;
+  ww integer;
+  sk integer;
+  ar integer;
+  p1 uuid;
+  p2 uuid;
+  r1 text;
+  r2 text;
+  last_rk text;
+  last_faction text;
 begin
-  update public.game_sessions set advance_calls=advance_calls+1 where id=p_sid;
-end
-$$;
+  select count(sp.user_id),
+         count(*) filter (where r.role_key='werewolf'),
+         count(*) filter (where r.role_key='white_wolf'),
+         count(*) filter (where r.role_key='serial_killer'),
+         count(*) filter (where r.role_key='arsonist')
+    into a,w,ww,sk,ar
+  from public.session_players sp
+  left join public.private_player_roles r
+    on r.session_id=sp.session_id and r.user_id=sp.user_id
+  where sp.session_id=p_sid and sp.alive;
+
+  if a=0 then return 'none'; end if;
+
+  -- لا نحسم المباراة إذا كانت بيانات دور لاعب حي ناقصة.
+  if exists (
+    select 1 from public.session_players sp
+    left join public.private_player_roles r
+      on r.session_id=sp.session_id and r.user_id=sp.user_id
+    where sp.session_id=p_sid and sp.alive and r.user_id is null
+  ) then
+    return null;
+  end if;
+
+  -- فوز العاشقين إذا كانا آخر لاعبين ومن فريقين مختلفين.
+  if a=2 then
+    select m.user_id,m.by_user into p1,p2
+    from public.player_marks m
+    join public.session_players s1
+      on s1.session_id=m.session_id and s1.user_id=m.user_id and s1.alive
+    join public.session_players s2
+      on s2.session_id=m.session_id and s2.user_id=m.by_user and s2.alive
+    where m.session_id=p_sid and m.kind='lover'
+    limit 1;
+
+    if p1 is not null then
+      r1 := public._rk(p_sid,p1);
+      r2 := public._rk(p_sid,p2);
+      if public._team_of(r1) is distinct from public._team_of(r2) then
+        return 'lovers';
+      end if;
+    end if;
+  end if;
+
+  -- حالة اللاعب الأخير: لا نفترض أن أي دور مستقل هو الحارق.
+  if a=1 then
+    select r.role_key,c.faction into last_rk,last_faction
+    from public.session_players sp
+    join public.private_player_roles r
+      on r.session_id=sp.session_id and r.user_id=sp.user_id
+    left join public.role_catalog c on c.key=r.role_key
+    where sp.session_id=p_sid and sp.alive
+    limit 1;
+
+    case last_rk
+      when 'werewolf' then return 'wolves';
+      when 'white_wolf' then return 'white_wolf';
+      when 'serial_killer' then return 'serial_killer';
+      when 'arsonist' then return 'arsonist';
+      else
+        if last_faction='village' then return 'villagers'; end if;
+        return 'none';
+    end case;
+  end if;
+
+  -- انتصار القرية عند اختفاء كل الأدوار القاتلة.
+  if w+ww+sk+ar=0 then return 'villagers'; end if;
+
+  -- لا ينتصر المستذئبون بالتعادل العددي ما دام قاتل مستقل آخر حياً.
+  if ww+sk+ar=0 and w >= a-w then return 'wolves'; end if;
+
+  return null;
+end;
+$function$
+
+
+CREATE OR REPLACE FUNCTION public._finish(p_sid uuid, p_win text, p_only uuid[] DEFAULT NULL::uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare ids uuid[] := '{}'; ang uuid[]; rid uuid; rnd int; msg text;
+begin
+  if p_win='wolves' then
+    select coalesce(array_agg(user_id),'{}') into ids from public.private_player_roles where session_id=p_sid and role_key='werewolf';
+  elsif p_win='villagers' then
+    select coalesce(array_agg(r.user_id),'{}') into ids from public.private_player_roles r join public.role_catalog c on c.key=r.role_key where r.session_id=p_sid and c.faction='village';
+  elsif p_win='lovers' then
+    select coalesce(array_agg(sp.user_id),'{}') into ids from public.session_players sp where sp.session_id=p_sid and sp.alive and exists(select 1 from public.player_marks m where m.session_id=p_sid and m.user_id=sp.user_id and m.kind='lover');
+  elsif p_win in ('white_wolf','serial_killer','arsonist') then
+    select coalesce(array_agg(r.user_id),'{}') into ids from public.private_player_roles r join public.session_players sp on sp.session_id=r.session_id and sp.user_id=r.user_id where r.session_id=p_sid and r.role_key=p_win and sp.alive;
+  elsif p_only is not null then ids := p_only;
+  end if;
+  select coalesce(array_agg(r.user_id),'{}') into ang from public.private_player_roles r
+    where r.session_id=p_sid and r.role_key='guardian_angel'
+      and exists(select 1 from public.session_players sp where sp.session_id=p_sid and sp.user_id=(r.role_payload->>'target')::uuid and sp.alive);
+  select room_id, round_no into rid, rnd from public.game_sessions where id=p_sid;
+  update public.game_sessions set phase='finished', winner=p_win, winner_users=(select coalesce(array_agg(distinct x),'{}') from unnest(ids||ang) x), phase_ends_at=now(), next_phase=null where id=p_sid;
+  update public.rooms set status='finished' where id=rid;
+  msg := case p_win when 'wolves' then 'فاز المستذئبون!' when 'villagers' then 'فاز القرويون!' when 'lovers' then 'فاز العاشقان معاً!'
+    when 'jester' then 'فاز المهرج بإقصائه بالتصويت!' when 'tanner' then 'فاز الدباغ بإقصائه بالتصويت!' when 'white_wolf' then 'فاز المستذئب الأبيض!'
+    when 'serial_killer' then 'فاز القاتل المتسلسل!' when 'arsonist' then 'فاز الحارق!' else 'انتهت المباراة بلا فائز.' end;
+  insert into public.game_events(session_id,round_no,kind,message) values(p_sid,rnd,'win',msg);
+  if cardinality(ang)>0 then insert into public.game_events(session_id,round_no,kind,message) values(p_sid,rnd,'win','نجح الملاك الحارس في مهمته وفاز أيضاً.'); end if;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION public._advance(p_sid uuid, p_force boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s public.game_sessions%rowtype;
+  rm public.rooms%rowtype;
+  tgt uuid;
+  prot uuid;
+  psn uuid;
+  psn_by uuid;
+  angel_tgt uuid;
+  arsonist_id uuid;
+  fuel_tgt uuid;
+  fire_v uuid;
+  sk_tgt uuid;
+  sk_by uuid;
+  ww_tgt uuid;
+  ww_by uuid;
+  bless_tgt uuid;
+  bless_by uuid;
+  bless_blocked boolean := false;
+  slept boolean;
+  victims uuid[];
+  v uuid;
+  died boolean;
+  any_dead boolean := false;
+  top integer;
+  cnt integer;
+  nm text;
+  win text;
+  eliminated_role text;
+  tied_ids uuid[];
+  leader_id uuid;
+  leader_attempted boolean;
+  prior_tiebreak uuid;
+begin
+  select * into s from public.game_sessions where id=p_sid for update;
+  if not found or s.phase='finished' then return; end if;
+  if not p_force and now() < s.phase_ends_at then return; end if;
+  select * into rm from public.rooms where id=s.room_id;
+
+  if s.phase='night' then
+    slept := exists(
+      select 1 from public.night_actions
+      where session_id=p_sid and round_no=s.round_no and action='sleep'
+    );
+    tgt := null;
+    if not slept then
+      select target_id into tgt
+      from (
+        select target_id,count(*) c
+        from public.night_actions
+        where session_id=p_sid and round_no=s.round_no and action='kill'
+        group by target_id
+        order by c desc,random()
+        limit 1
+      ) t;
+    end if;
+
+    select target_id into prot
+    from public.night_actions
+    where session_id=p_sid and round_no=s.round_no and action='protect'
+    limit 1;
+    if tgt is not null and tgt is not distinct from prot then tgt := null; end if;
+    select target_id into angel_tgt from public.night_actions where session_id=p_sid and round_no=s.round_no and action='angel_guard' limit 1;
+    if tgt is not null and tgt is not distinct from angel_tgt then tgt := null; end if;
+
+    select target_id,actor_id into psn,psn_by
+    from public.night_actions
+    where session_id=p_sid and round_no=s.round_no and action='poison'
+    limit 1;
+
+    select target_id,actor_id into sk_tgt,sk_by
+    from public.night_actions
+    where session_id=p_sid and round_no=s.round_no and action='serial_kill'
+    limit 1;
+
+    select target_id,actor_id into ww_tgt,ww_by from public.night_actions where session_id=p_sid and round_no=s.round_no and action='ww_kill' limit 1;
+
+    select target_id,actor_id into bless_tgt,bless_by
+    from public.night_actions
+    where session_id=p_sid and round_no=s.round_no and action='bless'
+    limit 1;
+
+    -- The priest's blessing blocks exactly one lethal attack: wolf first,
+    -- otherwise the serial killer. It does not block poison.
+    if bless_tgt is not null then
+      if bless_tgt is not distinct from tgt then
+        bless_blocked := true;
+        tgt := null;
+      elsif bless_tgt is not distinct from sk_tgt then
+        bless_blocked := true;
+        sk_tgt := null;
+      elsif bless_tgt is not distinct from ww_tgt then
+        bless_blocked := true;
+        ww_tgt := null;
+      end if;
+      if bless_by is not null and bless_blocked then
+        update public.private_player_roles set role_payload=jsonb_set(coalesce(role_payload,'{}'::jsonb),'{blessing_blocked}','true'::jsonb,true) where session_id=p_sid and user_id=bless_by;
+      end if;
+    end if;
+
+    victims := array_remove(array[tgt,sk_tgt,ww_tgt,psn],null);
+    for v in select distinct u from unnest(victims) u loop
+      if v=psn then
+        died := public._die(p_sid,s.round_no,v,'poison',psn_by);
+      elsif v=sk_tgt then
+        died := public._die(p_sid,s.round_no,v,'sk',sk_by);
+      elsif v=ww_tgt then
+        died := public._die(p_sid,s.round_no,v,'ww',ww_by);
+      else
+        died := public._die(p_sid,s.round_no,v,'wolf',null);
+      end if;
+      any_dead := any_dead or died;
+    end loop;
+
+    -- Resolve each arsonist independently: one fuel target or ignite all their marked targets.
+    for arsonist_id in select actor_id from public.night_actions where session_id=p_sid and round_no=s.round_no and action in ('fuel','ignite') loop
+      if exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no and actor_id=arsonist_id and action='fuel') then
+        select target_id into fuel_tgt from public.night_actions where session_id=p_sid and round_no=s.round_no and actor_id=arsonist_id and action='fuel';
+        if exists(select 1 from public.session_players where session_id=p_sid and user_id=fuel_tgt and alive) then
+          insert into public.player_marks(session_id,user_id,kind,by_user,round_no) values(p_sid,fuel_tgt,'fuel',arsonist_id,s.round_no) on conflict(session_id,user_id,kind,by_user) do update set round_no=excluded.round_no;
+        end if;
+      elsif exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no and actor_id=arsonist_id and action='ignite') then
+        for fire_v in select user_id from public.player_marks where session_id=p_sid and kind='fuel' and by_user=arsonist_id loop
+          died:=public._die(p_sid,s.round_no,fire_v,'fire',arsonist_id);
+          any_dead:=any_dead or died;
+        end loop;
+        delete from public.player_marks where session_id=p_sid and kind='fuel' and by_user=arsonist_id;
+      end if;
+    end loop;
+    if exists(select 1 from public.pending_actions where session_id=p_sid and not resolved) then return; end if;
+    if not any_dead and not exists(select 1 from public.game_events where session_id=p_sid and round_no=s.round_no and kind='death') then
+      insert into public.game_events(session_id,round_no,kind,message)
+      values(p_sid,s.round_no,'safe','مرّت الليلة بسلام ولم يُقتل أحد.');
+    end if;
+
+    win := public._check_win(p_sid);
+    if win is not null then
+      perform public._finish(p_sid,win);
+      return;
+    end if;
+
+    update public.game_sessions
+    set phase='day',phase_ends_at=now()+make_interval(secs=>rm.discussion_seconds)
+    where id=p_sid;
+    return;
+
+  elsif s.phase='day' then
+    update public.game_sessions
+    set phase='vote',revoted=false,phase_ends_at=now()+make_interval(secs=>rm.voting_seconds)
+    where id=p_sid;
+    return;
+
+  elsif s.phase='vote' then
+    if exists(select 1 from public.pending_actions where session_id=p_sid and round_no=s.round_no and kind='tiebreak' and not resolved) then
+      if now()<s.phase_ends_at then return; end if;
+      update public.pending_actions set resolved=true where session_id=p_sid and round_no=s.round_no and kind='tiebreak' and not resolved;
+    end if;
+    select chosen into prior_tiebreak from public.pending_actions where session_id=p_sid and round_no=s.round_no and kind='tiebreak' and resolved and chosen is not null order by created_at desc limit 1;
+    select exists(select 1 from public.pending_actions where session_id=p_sid and round_no=s.round_no and kind='tiebreak') into leader_attempted;
+    select target_id,c into tgt,top
+    from (
+      select gv.target_id,
+             sum(case when r.role_key='mayor' then 2 else 1 end)::integer c
+      from public.game_votes gv
+      left join public.private_player_roles r
+        on r.session_id=gv.session_id and r.user_id=gv.voter_id
+      where gv.session_id=p_sid and gv.round_no=s.round_no
+      group by gv.target_id
+      order by c desc,gv.target_id
+      limit 1
+    ) t;
+
+    if tgt is null then
+      insert into public.game_events(session_id,round_no,kind,message)
+      values(p_sid,s.round_no,'vote','لم يصوّت أحد، ولم يخرج أحد.');
+    else
+      select count(*) into cnt
+      from (
+        select 1
+        from public.game_votes gv
+        left join public.private_player_roles r
+          on r.session_id=gv.session_id and r.user_id=gv.voter_id
+        where gv.session_id=p_sid and gv.round_no=s.round_no
+        group by gv.target_id
+        having sum(case when r.role_key='mayor' then 2 else 1 end)=top
+      ) x;
+
+      if prior_tiebreak is not null then tgt:=prior_tiebreak; cnt:=1; end if;
+    if cnt>1 then
+      if not leader_attempted then
+        select array_agg(q.target_id order by q.target_id) into tied_ids from (          select gv.target_id from public.game_votes gv left join public.private_player_roles r on r.session_id=gv.session_id and r.user_id=gv.voter_id          where gv.session_id=p_sid and gv.round_no=s.round_no group by gv.target_id          having sum(case when r.role_key='mayor' then 2 else 1 end)=top        ) q;
+        select pr.user_id into leader_id from public.private_player_roles pr join public.session_players sp on sp.session_id=pr.session_id and sp.user_id=pr.user_id and sp.alive        where pr.session_id=p_sid and pr.role_key='leader' and not coalesce((pr.role_payload->>'leader_used')::boolean,false)        order by random() limit 1;
+        if leader_id is not null and coalesce(array_length(tied_ids,1),0)>1 then
+          insert into public.pending_actions(session_id,user_id,kind,candidates,round_no)          values(p_sid,leader_id,'tiebreak',tied_ids,s.round_no);
+          update public.game_sessions set phase_ends_at=now()+interval '25 seconds' where id=p_sid;
+          insert into public.game_events(session_id,round_no,kind,message) values(p_sid,s.round_no,'leader_tiebreak','تعادل في التصويت: ينتظر اختيار القائد.');
+          return;
+        end if;
+      end if;
+        if rm.tie_rule='revote' and not s.revoted then
+          delete from public.game_votes
+          where session_id=p_sid and round_no=s.round_no;
+          insert into public.game_events(session_id,round_no,kind,message)
+          values(p_sid,s.round_no,'vote','تعادل في الأصوات: إعادة التصويت.');
+          update public.game_sessions
+          set revoted=true,phase_ends_at=now()+make_interval(secs=>rm.voting_seconds)
+          where id=p_sid;
+          return;
+        end if;
+        insert into public.game_events(session_id,round_no,kind,message)
+        values(p_sid,s.round_no,'vote','تعادل في الأصوات: لم يخرج أحد.');
+      else
+        select role_key into eliminated_role
+        from public.private_player_roles
+        where session_id=p_sid and user_id=tgt;
+
+        died := public._die(p_sid,s.round_no,tgt,'vote',null);
+
+        select display_name into nm from public.profiles where id=tgt;
+        insert into public.game_events(session_id,round_no,kind,message)
+        values(p_sid,s.round_no,'vote','صوّت اللاعبون لإخراج '||coalesce(nm,'لاعب')||' ('||top||' أصوات).');
+
+        if (died or not exists(select 1 from public.session_players where session_id=p_sid and user_id=tgt and alive)) and eliminated_role in ('jester','tanner') then
+          perform public._finish(p_sid,eliminated_role,array[tgt]);
+          return;
+        end if;
+      end if;
+    end if;
+
+    if exists(select 1 from public.pending_actions where session_id=p_sid and not resolved) then return; end if;
+    win := public._check_win(p_sid);
+    if win is not null then
+      perform public._finish(p_sid,win);
+      return;
+    end if;
+
+    update public.game_sessions
+    set round_no=s.round_no+1,phase='night',revoted=false,
+        phase_ends_at=now()+make_interval(secs=>rm.night_seconds)
+    where id=p_sid;
+    insert into public.game_events(session_id,round_no,kind,message)
+    values(p_sid,s.round_no+1,'night','حلّ الليل.');
+    return;
+  else
+    return;
+  end if;
+end;
+$function$
+
 
 -- Mirrors the production resolver body inspected on 2026-12-13.
 create or replace function public.resolve_pending_action(p_sid uuid,p_action_id bigint,p_target uuid)
