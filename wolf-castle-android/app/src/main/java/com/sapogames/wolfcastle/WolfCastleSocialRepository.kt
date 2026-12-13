@@ -6,7 +6,6 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -170,7 +169,7 @@ class WolfCastleSocialRepository {
 
     suspend fun loadMyRole(sessionId: String): JsonObject? {
         requireSignedIn()
-        return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonElement>() as? JsonObject
+        return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonObject>()
     }
 
     suspend fun castVote(sessionId: String, targetId: String) {
