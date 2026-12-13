@@ -322,5 +322,63 @@ begin
 end
 $natural_complete$;
 
+
+
+-- Room owner is the only player allowed to configure roles or start an online match.
+do $room_non_owner$
+declare failed boolean;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','20202020-2020-4202-8202-202020202020',true);
+  failed:=false;
+  begin
+    perform public.save_room_setup('90909090-9090-4909-8909-909090909090',false,'{"werewolf":1}'::jsonb);
+  exception when others then
+    failed:=position('هذه الصفحة لسيد الغرفة فقط' in sqlerrm)>0;
+  end;
+  if not failed then raise exception 'non-owner must not be able to configure room roles'; end if;
+
+  failed:=false;
+  begin
+    perform public.start_game('90909090-9090-4909-8909-909090909090');
+  exception when others then
+    failed:=position('غير مسموح بالبدء' in sqlerrm)>0;
+  end;
+  if not failed then raise exception 'non-owner must not be able to start the match'; end if;
+end
+$room_non_owner$;
+
+reset role;
+do $room_owner$
+declare n integer; saved jsonb;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','10101010-1010-4101-8101-101010101010',true);
+  saved:=public.save_room_setup('90909090-9090-4909-8909-909090909090',true,'{"werewolf":1}'::jsonb);
+  select count(*) into n from public.room_setup
+  where room_id='90909090-9090-4909-8909-909090909090'
+    and random_mode and counts='{"werewolf":1}'::jsonb;
+  if n<>1 then raise exception 'room owner should be able to save role configuration'; end if;
+end
+$room_owner$;
+
+reset role;
+update public.rooms set status='playing'
+where id='90909090-9090-4909-8909-909090909090';
+do $room_started$
+declare failed boolean;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','10101010-1010-4101-8101-101010101010',true);
+  failed:=false;
+  begin
+    perform public.save_room_setup('90909090-9090-4909-8909-909090909090',false,'{"werewolf":1}'::jsonb);
+  exception when others then
+    failed:=position('هذه الصفحة لسيد الغرفة فقط' in sqlerrm)>0;
+  end;
+  if not failed then raise exception 'room role setup must be locked after match starts'; end if;
+end
+$room_started$;
+
 reset role;
 select 'pending action SQL tests passed' as result;
