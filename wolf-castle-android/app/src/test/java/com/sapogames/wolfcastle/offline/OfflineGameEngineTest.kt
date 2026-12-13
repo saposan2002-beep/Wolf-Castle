@@ -146,6 +146,77 @@ class OfflineGameEngineTest {
         assertEquals(OfflineFaction.WOLVES, resolved.winner)
     }
 
+    @Test
+    fun doctorProtectionPreventsWolfNightElimination() {
+        val engine = OfflineGameEngine(Random(9))
+        val state = OfflineGameState(
+            players = sixPlayers(),
+            nightVotes = mapOf("w1" to "v1", "w2" to "v1"),
+            protectedPlayerIds = setOf("v1")
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertEquals(6, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+        assertNull(resolved.winner)
+    }
+
+    @Test
+    fun eliminatedHunterCanShootAndTriggerVillageVictory() {
+        val engine = OfflineGameEngine(Random(10))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER),
+            OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+            OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+            OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER),
+            OfflinePlayer("v4", "قروي 4", OfflineRole.VILLAGER)
+        )
+        val night = engine.resolveNight(
+            OfflineGameState(players = players, nightVotes = mapOf("wolf" to "hunter"))
+        )
+
+        assertEquals("hunter", night.pendingHunterId)
+        assertFalse(night.livingPlayers.any { it.id == "hunter" })
+
+        val afterShot = engine.resolveHunterShot(night, "wolf")
+
+        assertNull(afterShot.pendingHunterId)
+        assertEquals(OfflineFaction.VILLAGE, afterShot.winner)
+        assertEquals(OfflinePhase.FINISHED, afterShot.phase)
+    }
+
+    @Test
+    fun deadPlayerCannotCastVote() {
+        val engine = OfflineGameEngine(Random(11))
+        val state = OfflineGameState(
+            players = sixPlayers().map {
+                if (it.id == "v4") it.copy(isAlive = false) else it
+            },
+            phase = OfflinePhase.VOTE
+        )
+
+        var rejected = false
+        try {
+            engine.submitVote(state, "v4", "w1")
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+
+        assertTrue("A dead player must not be allowed to vote", rejected)
+    }
+
+    @Test
+    fun customWhiteWolfIsNotRandomlyAssignedBeforeItsOwnNightRulesExist() {
+        val engine = OfflineGameEngine(Random(12))
+
+        for (botCount in 5..11) {
+            val state = engine.newGame("أنا", (1..botCount).map { "Bot $it" })
+            assertFalse(state.players.any { it.role == OfflineRole.WHITE_WOLF })
+        }
+    }
+
     private fun sixPlayers() = listOf(
         OfflinePlayer("w1", "ذئب 1", OfflineRole.WEREWOLF),
         OfflinePlayer("w2", "ذئب 2", OfflineRole.WEREWOLF),
