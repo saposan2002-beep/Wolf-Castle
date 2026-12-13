@@ -47,5 +47,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions-fixture.sql
       - name: Apply the real pending-actions migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
+      - name: Apply leader tiebreak migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214090000_add_leader_tiebreak_resolution.sql
       - name: Run authorization and hunter/avenger assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions.test.sql
+      - name: Run leader tiebreak end-to-end assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/leader-tiebreak.test.sql
