@@ -166,7 +166,8 @@ class OfflineGameEngineTest {
         assertFalse("The remaining valid vote should eliminate its villager target",
             resolved.livingPlayers.any { it.id == "v1" })
         assertEquals(3, resolved.livingPlayers.size)
-        assertEquals(OfflinePhase.DAY, resolved.phase)
+        assertEquals(OfflineFaction.WOLVES, resolved.winner)
+        assertEquals(OfflinePhase.FINISHED, resolved.phase)
     }
 
     @Test
@@ -221,6 +222,72 @@ class OfflineGameEngineTest {
         assertEquals(6, resolved.livingPlayers.size)
         assertEquals(OfflinePhase.DAY, resolved.phase)
         assertNull(resolved.winner)
+    }
+
+    @Test
+    fun doctorAndBodyguardProtectionsBothPreventNightEliminations() {
+        val engine = OfflineGameEngine(Random(23))
+        val state = OfflineGameState(
+            players = sixPlayers(),
+            nightVotes = mapOf("w1" to "v1", "w2" to "v2"),
+            protectedPlayerIds = setOf("v1"),
+            protectedPlayerId = "v2"
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertTrue(resolved.livingPlayers.any { it.id == "v1" })
+        assertTrue(resolved.livingPlayers.any { it.id == "v2" })
+        assertEquals(6, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+    }
+
+    @Test
+    fun humanDoctorAddsProtectionWithoutOverwritingExistingProtection() {
+        val engine = OfflineGameEngine(Random(24))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("doctor", "طبيب", OfflineRole.DOCTOR, isHuman = true),
+                OfflinePlayer("w1", "ذئب 1", OfflineRole.WEREWOLF),
+                OfflinePlayer("w2", "ذئب 2", OfflineRole.WEREWOLF),
+                OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+                OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+                OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER)
+            ),
+            nightVotes = mapOf("w1" to "v1", "w2" to "v2"),
+            protectedPlayerIds = setOf("v1")
+        )
+
+        val acted = engine.submitHumanNightAction(state, "v2")
+        val resolved = engine.resolveNight(acted)
+
+        assertTrue(acted.protectedPlayerIds.containsAll(setOf("v1", "v2")))
+        assertTrue(resolved.livingPlayers.any { it.id == "v1" })
+        assertTrue(resolved.livingPlayers.any { it.id == "v2" })
+        assertEquals(6, resolved.livingPlayers.size)
+    }
+
+    @Test
+    fun pendingHunterShotIsRejectedWhenPendingPlayerIsNotADeadHunter() {
+        val engine = OfflineGameEngine(Random(25))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER),
+                OfflinePlayer("target", "هدف", OfflineRole.VILLAGER)
+            ),
+            phase = OfflinePhase.DAY,
+            pendingHunterId = "villager"
+        )
+
+        var rejected = false
+        try {
+            engine.resolveHunterShot(state, "target")
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+
+        assertTrue("Only a dead hunter may have a pending shot", rejected)
+        assertTrue(state.livingPlayers.any { it.id == "target" })
     }
 
     @Test
