@@ -36,13 +36,13 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private val Night950 = Color(0xFF131E26)
-private val Night900 = Color(0xFF1A2A34)
-private val Surface800 = Color(0xFF22343F)
-private val Violet = Color(0xFFDCE7EB)
+private val Night900 = Color(0xFF1B2B35)
+private val Surface800 = Color(0xFF172630)
+private val Violet = Color(0xFFB98545)
 private val Blue = Color(0xFF91A8B2)
 private val TextPrimary = Color(0xFFF1F5F6)
 private val TextSecondary = Color(0xFFB0C0C7)
-private val Border = Color(0xFF405663)
+private val Border = Color(0xFF5A5145)
 
 private enum class AuthPage { LOGIN, REGISTER, RECOVERY }
 private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE }
