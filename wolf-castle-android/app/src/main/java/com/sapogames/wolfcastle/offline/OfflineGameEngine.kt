@@ -119,7 +119,11 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val alive = state.livingPlayers
         val validNightVotes = state.nightVotes.filter { (actor, target) ->
             alive.any { it.id == actor && it.role == OfflineRole.WEREWOLF } &&
-                alive.any { it.id == target }
+                alive.any {
+                    it.id == target &&
+                        it.role != OfflineRole.WEREWOLF &&
+                        it.role != OfflineRole.WHITE_WOLF
+                }
         }
         val nightVoteCounts = validNightVotes.values.groupingBy { it }.eachCount()
         val highestNightVoteCount = nightVoteCounts.values.maxOrNull()
