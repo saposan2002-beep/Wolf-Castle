@@ -1,6 +1,6 @@
 package com.sapogames.wolfcastle
 
-import io.github.jan.supabase.auth.providers.Email
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.signInWith
 import io.github.jan.supabase.auth.signUpWith
 import io.github.jan.supabase.postgrest.from
