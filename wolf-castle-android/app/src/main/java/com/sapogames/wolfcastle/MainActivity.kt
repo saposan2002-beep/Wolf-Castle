@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -318,43 +321,68 @@ private fun WolfCastleHome(
 
 @Composable
 private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab: (HomeTab) -> Unit) {
-    Text("مستعد لجولة جديدة؟", color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(6.dp))
-    Text("اجمع أصدقاءك، واختر غرفتك، واكتشف من يختبئ بينكم.", color = TextSecondary, fontSize = 13.sp)
-    Spacer(Modifier.height(20.dp))
+    Text("مرحباً بك في عالم الذئاب", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Text("اختر طريقك في هذه الليلة.", color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(14.dp))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF2A3E4C),
-        border = BorderStroke(1.dp, Violet.copy(alpha = .55f))
+        color = Surface800,
+        border = BorderStroke(1.dp, Border)
     ) {
-        Column(Modifier.padding(20.dp)) {
-            Text("ليلة الذئاب", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text("أنشئ غرفة خاصة أو انضم إلى لاعبين جدد في غرفة عامة.", color = Color(0xFFD5E0E4), fontSize = 12.sp)
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = { openTab(HomeTab.ROOMS); setMessage("اختيار إنشاء غرفة تجريبي فقط؛ لم يتم إنشاء غرفة على الخادم.") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(14.dp)) {
-                Text("ابدأ اللعب")
+        Box(Modifier.fillMaxWidth().height(220.dp)) {
+            Image(
+                painter = painterResource(id = R.drawable.wolf_castle_home_art),
+                contentDescription = "قرية قلعة الذئب تحت ضوء القمر",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22131E26), Color(0xEE131E26)))))
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("قلعة الذئب", color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("هل ستكشف الذئاب أم تختبئ بينها؟", color = TextPrimary, fontSize = 12.sp)
             }
         }
     }
-    Spacer(Modifier.height(18.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuickAction("إنشاء غرفة", Icons.Outlined.MeetingRoom, Modifier.weight(1f)) { openTab(HomeTab.ROOMS); setMessage("إنشاء الغرفة غير متصل بالخادم بعد.") }
-        QuickAction("دعوة صديق", Icons.Outlined.PersonAdd, Modifier.weight(1f)) { openTab(HomeTab.FRIENDS) }
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = { openTab(HomeTab.ROOMS); setMessage("") },
+            modifier = Modifier.weight(1f).height(58.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
+        ) { Text("ONLINE", fontWeight = FontWeight.ExtraBold, color = Color(0xFF171C1F)) }
+        OutlinedButton(
+            onClick = { setMessage("اللعب الفردي غير متاح في هذه النسخة؛ اختر اللعب عبر الإنترنت للانضمام إلى اللاعبين.") },
+            modifier = Modifier.weight(1f).height(58.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, Color(0xFF91A8B2))
+        ) { Text("OFFLINE", fontWeight = FontWeight.Bold, color = TextPrimary) }
+    }
+    Spacer(Modifier.height(10.dp))
+    OutlinedButton(
+        onClick = { openTab(HomeTab.FRIENDS); setMessage("") },
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, Border)
+    ) {
+        Icon(Icons.Outlined.PersonAdd, contentDescription = null, tint = Color(0xFFDCE7EB))
+        Spacer(Modifier.width(8.dp))
+        Text("إضافة أصدقاء", color = TextPrimary)
     }
     if (message.isNotBlank()) {
         Spacer(Modifier.height(10.dp))
         Text(message, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(20.dp))
     SectionHeading("الغرف العامة", "عرض الغرف") { openTab(HomeTab.ROOMS) }
-    Spacer(Modifier.height(8.dp))
-    Text("استعرض الغرف الحقيقية التي أنشأها اللاعبون، أو أنشئ غرفتك وادخل إليها مباشرة.", color = TextSecondary, fontSize = 12.sp)
-    Spacer(Modifier.height(22.dp))
+    Text("أنشئ غرفة أو انضم إلى لاعبين آخرين.", color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(16.dp))
     SectionHeading("الأصدقاء", "قائمة الأصدقاء") { openTab(HomeTab.FRIENDS) }
-    Spacer(Modifier.height(10.dp))
-    Text("أضف أصدقاءك باستخدام معرّف اللاعب الظاهر في ملفاتهم الشخصية.", color = TextSecondary, fontSize = 12.sp)
+    Text("ابحث عن أصدقائك باستخدام معرّف اللاعب.", color = TextSecondary, fontSize = 12.sp)
 }
 
 @Composable
@@ -762,17 +790,15 @@ private fun ProfilePreview(
     Spacer(Modifier.height(16.dp))
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
         Column(Modifier.padding(18.dp)) {
-            Box(
-                Modifier.fillMaxWidth().height(112.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFF526B78), Color(0xFF2A3E4C), Color(0xFF172630))),
-                    RoundedCornerShape(16.dp)
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("☾  WOLF CASTLE  ☽", color = Color(0xFFE2EAED), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(selectedCover, color = TextSecondary, fontSize = 10.sp)
-                }
+            Box(Modifier.fillMaxWidth().height(148.dp)) {
+                Image(
+                    painter = painterResource(id = R.drawable.wolf_castle_profile_art),
+                    contentDescription = "مشهد المحارب في قرية قلعة الذئب",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(Modifier.fillMaxSize().background(Color(0x44131E26)))
+                Text(selectedCover, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp))
             }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
