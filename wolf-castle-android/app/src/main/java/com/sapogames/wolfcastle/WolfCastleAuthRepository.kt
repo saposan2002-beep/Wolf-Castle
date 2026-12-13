@@ -29,6 +29,9 @@ class WolfCastleAuthRepository {
             this.email = email.trim()
             this.password = password
         }
+        if (client.auth.currentUserOrNull() == null) {
+            error("تم إرسال طلب الدخول لكن لم تُنشأ جلسة نشطة. تحقق من تأكيد البريد الإلكتروني ثم حاول تسجيل الدخول مجدداً.")
+        }
         return loadMyProfile()
     }
 
@@ -38,6 +41,11 @@ class WolfCastleAuthRepository {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
+        }
+        // Hosted Supabase projects commonly require email confirmation.
+        // In that case signUp succeeds but intentionally returns no active session.
+        if (client.auth.currentUserOrNull() == null) {
+            error("تم إنشاء طلب الحساب بنجاح. افتح رسالة التأكيد التي أرسلناها إلى بريدك الإلكتروني، ثم ارجع وسجّل الدخول.")
         }
         return loadMyProfile()
     }
@@ -49,7 +57,7 @@ class WolfCastleAuthRepository {
 
     suspend fun loadMyProfile(): PlayerProfile {
         val userId = client.auth.currentUserOrNull()?.id
-            ?: error("لم يتم العثور على جلسة تسجيل دخول نشطة.")
+            ?: error("لا توجد جلسة دخول نشطة حالياً. سجّل الدخول بالبريد وكلمة المرور، وإذا كنت تسجل حساباً جديداً فأكّد بريدك أولاً.")
         return client.from("profiles").select {
             filter { eq("id", userId) }
         }.decodeSingle<PlayerProfile>()
