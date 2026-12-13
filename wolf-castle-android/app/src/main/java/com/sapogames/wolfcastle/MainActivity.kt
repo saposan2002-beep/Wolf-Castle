@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Night950 = Color(0xFF131E26)
 private val Night900 = Color(0xFF1B2B35)
@@ -433,6 +434,7 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     var passwordRoom by remember { mutableStateOf<PublicRoom?>(null) }
     var joinPassword by remember { mutableStateOf("") }
     var activeRoom by remember { mutableStateOf<PublicRoom?>(null) }
+    var activeGameSessionId by remember { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -469,6 +471,14 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         return
     }
 
+    if (activeGameSessionId != null) {
+        GameSessionScreen(
+            sessionId = activeGameSessionId!!,
+            onExit = { activeGameSessionId = null }
+        )
+        return
+    }
+
     if (activeRoom != null) {
         val room = activeRoom!!
         Surface(
@@ -486,6 +496,29 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 Text("تم دخولك إلى الغرفة بنجاح", color = Color(0xFFDCE7EB), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 LobbyVoiceControls(room.id)
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                activeGameSessionId = repository.startGame(room.id)
+                                notice = ""
+                            } catch (e: Exception) {
+                                notice = userFacingError(e)
+                            } finally { loading = false }
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
+                ) {
+                    Text(if (loading) "جارٍ بدء المباراة..." else "بدء المباراة")
+                }
+                if (notice.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
+                }
                 Text("معرّف الغرفة: ${room.id}", color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
                 Text("${room.memberCount} / ${room.maxPlayers} لاعب", color = TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(18.dp))
@@ -981,4 +1014,80 @@ private fun AuthField(
             unfocusedContainerColor = Night900
         )
     )
+}
+
+
+@Composable
+private fun GameSessionScreen(
+    sessionId: String,
+    onExit: () -> Unit
+) {
+    val repository = remember { WolfCastleSocialRepository() }
+    var game by remember(sessionId) { mutableStateOf<GameSessionState?>(null) }
+    var notice by remember(sessionId) { mutableStateOf("جارٍ تحميل حالة المباراة...") }
+
+    LaunchedEffect(sessionId) {
+        while (true) {
+            try {
+                game = repository.loadGameSession(sessionId)
+                notice = ""
+            } catch (e: Exception) {
+                notice = userFacingError(e)
+            }
+            delay(4000)
+        }
+    }
+
+    val phase = game?.phase ?: "loading"
+    val phaseLabel = when (phase) {
+        "day" -> "النهار — المناقشة"
+        "vote" -> "التصويت"
+        "night" -> "الليل"
+        "finished" -> "انتهت المباراة"
+        else -> "جارٍ تجهيز المباراة"
+    }
+
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("قلعة الذئب", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("ساحة المباراة", color = TextSecondary, fontSize = 13.sp)
+        Spacer(Modifier.height(18.dp))
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = Surface800,
+            border = BorderStroke(1.dp, Border)
+        ) {
+            Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🔥", fontSize = 42.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(phaseLabel, color = Color(0xFFE7D6B8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("الجولة: ${game?.roundNo ?: "—"}", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                GameDiscussionVoiceControls(
+                    sessionId = sessionId,
+                    phase = phase,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (notice.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "يتم تحديث مرحلة المباراة تلقائياً كل 4 ثوانٍ.",
+                    color = TextSecondary,
+                    fontSize = 10.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+            Text("العودة إلى الغرفة", color = TextPrimary)
+        }
+    }
 }
