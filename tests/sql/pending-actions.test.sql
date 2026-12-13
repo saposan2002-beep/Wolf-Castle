@@ -572,4 +572,30 @@ begin
 end
 $resolved_vote_assert$;
 
+
+-- Action submissions must lock the session row before checking phase/deadline.
+-- This serializes them with _advance and prevents late writes or accidental early phase resolution.
+do $action_lock_assertions$
+declare fn text;
+begin
+  select pg_get_functiondef('public.cast_vote(uuid,uuid)'::regprocedure) into fn;
+  if position('FOR UPDATE' in upper(fn))=0
+     or position('FOR UPDATE' in upper(fn))>position('ليس وقت التصويت' in fn) then
+    raise exception 'cast_vote must lock the session row before validating the vote phase';
+  end if;
+
+  select pg_get_functiondef('public.submit_night_action(uuid,uuid)'::regprocedure) into fn;
+  if position('FOR UPDATE' in upper(fn))=0
+     or position('FOR UPDATE' in upper(fn))>position('ليس وقت الإجراءات الليلية' in fn) then
+    raise exception 'submit_night_action must lock the session row before validating the night phase';
+  end if;
+
+  select pg_get_functiondef('public.witch_action(uuid,text,uuid)'::regprocedure) into fn;
+  if position('FOR UPDATE' in upper(fn))=0
+     or position('FOR UPDATE' in upper(fn))>position('ليس وقت الإجراءات الليلية' in fn) then
+    raise exception 'witch_action must lock the session row before validating the night phase';
+  end if;
+end
+$action_lock_assertions$;
+
 select 'pending action SQL tests passed' as result;
