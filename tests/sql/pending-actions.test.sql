@@ -147,4 +147,51 @@ begin
 end $$;
 
 reset role;
+
+-- Exercise the exact production _die body: hunter death queues a shot;
+-- indirect avenger death queues revenge; direct killer retaliation is immediate.
+do $
+declare n integer;
+begin
+  perform public._die('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,
+    '77777777-7777-4777-8777-777777777777','wolf',null);
+  perform public._die('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,
+    '88888888-8888-4888-8888-888888888888','fire',null);
+
+  select count(*) into n from public.pending_actions
+  where session_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    and user_id='77777777-7777-4777-8777-777777777777'
+    and kind='shot' and not resolved;
+  if n<>1 then raise exception 'hunter death must create exactly one pending shot'; end if;
+
+  select count(*) into n from public.pending_actions
+  where session_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    and user_id='88888888-8888-4888-8888-888888888888'
+    and kind='revenge' and not resolved;
+  if n<>1 then raise exception 'indirect avenger death must create exactly one pending revenge'; end if;
+
+  if exists(select 1 from public.session_players
+    where session_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      and user_id in ('77777777-7777-4777-8777-777777777777','88888888-8888-4888-8888-888888888888')
+      and alive) then
+    raise exception 'hunter and avenger should be dead in the death-trigger fixture';
+  end if;
+
+  -- When the avenger's killer is still alive, the avenger retaliates immediately.
+  perform public._die('cccccccc-cccc-4ccc-8ccc-cccccccccccc',1,
+    'aaaaaaaa-1111-4111-8111-111111111111','wolf',
+    'bbbbbbbb-2222-4222-8222-222222222222');
+  if exists(select 1 from public.session_players
+    where session_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      and user_id in ('aaaaaaaa-1111-4111-8111-111111111111','bbbbbbbb-2222-4222-8222-222222222222')
+      and alive) then
+    raise exception 'avenger and living killer should both be dead after immediate retaliation';
+  end if;
+  if exists(select 1 from public.pending_actions
+    where session_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and not resolved) then
+    raise exception 'immediate avenger retaliation must not create a pending action';
+  end if;
+end $;
+
+reset role;
 select 'pending action SQL tests passed' as result;
