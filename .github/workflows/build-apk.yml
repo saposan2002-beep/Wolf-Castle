@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Unpack project
         run: unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d work
@@ -28,7 +28,7 @@ jobs:
           sed -i 's/applicationId = "com.wolvesville.voice"/applicationId = "com.wolfcastle.app"/' app/build.gradle.kts
           grep -q '^import io.livekit.android.events.collect$' "$KT"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
