@@ -563,6 +563,8 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         try {
             rooms = repository.listPublicRooms()
             notice = if (rooms.isEmpty()) "لا توجد غرف عامة مفتوحة حالياً." else ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             notice = userFacingError(e)
         } finally { loading = false }
@@ -576,6 +578,8 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
             passwordRoom = null
             joinPassword = ""
             notice = ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             notice = userFacingError(e)
         } finally { loading = false }
@@ -825,8 +829,13 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                                 // create_room_with_options already inserts the host into room_members.
                                 activeRoom = PublicRoom(id, roomName.trim(), "أنت", 1, 12, "waiting", createLocked)
                                 notice = ""
-                            } catch (e: Exception) { notice = userFacingError(e) }
-                            finally { loading = false }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (e: Exception) {
+                                notice = userFacingError(e)
+                            } finally {
+                                loading = false
+                            }
                         }
                     }
                 ) { Text("إنشاء ودخول الغرفة") }
@@ -906,8 +915,13 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
             requests = repository.loadIncomingFriendRequests()
             senders = repository.findPlayersByIds(requests.map { it.senderId }).associateBy { it.id }
             notice = ""
-        } catch (e: Exception) { notice = userFacingError(e) }
-        finally { loading = false }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            notice = userFacingError(e)
+        } finally {
+            loading = false
+        }
     }
 
     LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
@@ -933,7 +947,11 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
                 playerId = ""
                 notice = "تم إرسال طلب الصداقة."
                 refresh()
-            } catch (e: Exception) { notice = userFacingError(e) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                notice = userFacingError(e)
+            }
         }
     }, enabled = playerId.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
         Text("إرسال طلب صداقة")
@@ -958,14 +976,28 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             scope.launch {
-                                try { repository.respondToFriendRequest(request.id, true); refresh(); notice = "تم قبول طلب الصداقة." }
-                                catch (e: Exception) { notice = userFacingError(e) }
+                                try {
+                                    repository.respondToFriendRequest(request.id, true)
+                                    refresh()
+                                    notice = "تم قبول طلب الصداقة."
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (e: Exception) {
+                                    notice = userFacingError(e)
+                                }
                             }
                         }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("قبول") }
                         OutlinedButton(onClick = {
                             scope.launch {
-                                try { repository.respondToFriendRequest(request.id, false); refresh(); notice = "تم رفض طلب الصداقة." }
-                                catch (e: Exception) { notice = userFacingError(e) }
+                                try {
+                                    repository.respondToFriendRequest(request.id, false)
+                                    refresh()
+                                    notice = "تم رفض طلب الصداقة."
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (e: Exception) {
+                                    notice = userFacingError(e)
+                                }
                             }
                         }, modifier = Modifier.weight(1f)) { Text("رفض", color = TextPrimary) }
                     }
