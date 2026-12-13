@@ -56,6 +56,9 @@ fun GameReactionPanel(
         val client = WolfCastleBackend.client
         val channel = client.realtime.createChannel("wolf-game:$sessionId") {
             isPrivate = true
+            broadcast {
+                acknowledgeBroadcasts = true
+            }
         }
         val incoming = channel.broadcastFlow<JsonObject>(event = "reaction")
 
@@ -74,6 +77,8 @@ fun GameReactionPanel(
                                 put("sender_id", myUserId)
                             }
                         )
+                    }.onSuccess {
+                        recentReactions = (listOf(emoji) + recentReactions).take(10)
                     }.onFailure {
                         connectionMessage = "تعذر إرسال التفاعل. تحقق من الاتصال."
                     }
