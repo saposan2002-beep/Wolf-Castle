@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -48,6 +49,8 @@ internal fun RoleSpecialActions(
         scope.launch {
             try {
                 onResult(block())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 onResult(error.message?.take(180) ?: "تعذر تنفيذ القدرة.")
             } finally {
