@@ -80,6 +80,21 @@ begin
     failed:=position('الهدف ليس ضمن خيارات التعادل المسموحة' in sqlerrm)>0;
   end;
   if not failed then raise exception 'leader must not select a target outside the tied candidates'; end if;
+
+  update public.pending_actions set candidates=null where id=action_id;
+  failed:=false;
+  begin
+    perform public.resolve_leader_tiebreak(
+      'a0000000-0000-4000-8000-000000000002',action_id,
+      'a2000000-0000-4000-8000-000000000002');
+  exception when others then
+    failed:=position('الهدف ليس ضمن خيارات التعادل المسموحة' in sqlerrm)>0;
+  end;
+  if not failed then raise exception 'leader resolution must reject a missing candidate list'; end if;
+  update public.pending_actions
+  set candidates=array['a2000000-0000-4000-8000-000000000002'::uuid,
+                       'a3000000-0000-4000-8000-000000000003'::uuid]
+  where id=action_id;
 end
 $leader_auth$;
 
