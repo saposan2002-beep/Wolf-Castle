@@ -76,6 +76,7 @@ private data class GameVoiceSyncResponse(
 fun GameDiscussionVoiceControls(
     sessionId: String,
     phase: String,
+    isAlive: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -87,6 +88,7 @@ fun GameDiscussionVoiceControls(
     var message by remember(sessionId) { mutableStateOf("") }
     var serverAllowsPublish by remember(sessionId) { mutableStateOf(false) }
     var lastSyncedPhase by remember(sessionId) { mutableStateOf(phase) }
+    var lastSyncedAlive by remember(sessionId) { mutableStateOf(isAlive) }
 
     val phaseAllowsDiscussion = phase == "day" || phase == "finished"
 
@@ -121,6 +123,8 @@ fun GameDiscussionVoiceControls(
                     liveRoom = room
                     connected = true
                     serverAllowsPublish = syncResult.can_publish
+                    lastSyncedPhase = phase
+                    lastSyncedAlive = isAlive
                     microphoneEnabled = false
                     message = if (syncResult.can_publish) {
                         "اتصلت بمناقشة المباراة. الميكروفون مغلق حتى تفتحه."
@@ -149,7 +153,7 @@ fun GameDiscussionVoiceControls(
         if (granted) {
             scope.launch {
                 try {
-                    if (!phaseAllowsDiscussion || !serverAllowsPublish) {
+                    if (!phaseAllowsDiscussion || !isAlive || !serverAllowsPublish) {
                         message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
                         return@launch
                     }
@@ -167,11 +171,11 @@ fun GameDiscussionVoiceControls(
         }
     }
 
-    LaunchedEffect(sessionId, phase, connected) {
-        if (connected && lastSyncedPhase != phase) {
+    LaunchedEffect(sessionId, phase, connected, isAlive) {
+        if (connected && (lastSyncedPhase != phase || lastSyncedAlive != isAlive)) {
             // Fail closed immediately on phases where speaking is forbidden.
             // Do not leave a previously-open microphone active while the server sync runs.
-            if (!phaseAllowsDiscussion) {
+            if (!phaseAllowsDiscussion || !isAlive) {
                 serverAllowsPublish = false
                 if (microphoneEnabled) {
                     try {
@@ -195,7 +199,8 @@ fun GameDiscussionVoiceControls(
                 if (!syncResult.ok) error("تعذر تحديث صلاحيات الصوت على الخادم.")
                 serverAllowsPublish = syncResult.can_publish
                 lastSyncedPhase = phase
-                message = if (phaseAllowsDiscussion) {
+                lastSyncedAlive = isAlive
+                message = if (phaseAllowsDiscussion && isAlive) {
                     "تم تحديث صلاحيات الصوت حسب مرحلة المباراة."
                 } else {
                     "تم إيقاف التحدث لهذه المرحلة. يمكنك الاستماع فقط."
@@ -265,7 +270,7 @@ fun GameDiscussionVoiceControls(
                         onClick = {
                             scope.launch {
                                 val next = !microphoneEnabled
-                                if (next && (!phaseAllowsDiscussion || !serverAllowsPublish)) {
+                                if (next && (!phaseAllowsDiscussion || !isAlive || !serverAllowsPublish)) {
                                     message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
                                     return@launch
                                 }
@@ -287,7 +292,7 @@ fun GameDiscussionVoiceControls(
                                 }
                             }
                         },
-                        enabled = microphoneEnabled || (phaseAllowsDiscussion && serverAllowsPublish),
+                        enabled = microphoneEnabled || (phaseAllowsDiscussion && isAlive && serverAllowsPublish),
                     ) {
                         Icon(
                             if (microphoneEnabled) Icons.Outlined.Mic else Icons.Outlined.MicOff,
