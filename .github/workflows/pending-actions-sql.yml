@@ -9,6 +9,7 @@ on:
     paths:
       - supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
       - supabase/migrations/20261214090000_add_leader_tiebreak_resolution.sql
+      - supabase/migrations/20261214100000_expose_guardian_angel_target.sql
       - tests/sql/**
       - .github/workflows/pending-actions-sql.yml
 
@@ -54,3 +55,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions.test.sql
       - name: Run leader tiebreak end-to-end assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/leader-tiebreak.test.sql
+      - name: Apply guardian angel role-view migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214100000_expose_guardian_angel_target.sql
+      - name: Run guardian angel private-target assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/guardian-angel-role.test.sql
