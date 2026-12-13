@@ -1,0 +1,35 @@
+name: Unpack Wolf Castle source
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/unpack-source.yml
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Verify and extract source archive
+        run: |
+          set -euo pipefail
+          test -s wolvesville-voice-integration-v0.1.2-github-actions.zip
+          mkdir -p source
+          unzip -oq wolvesville-voice-integration-v0.1.2-github-actions.zip -d source
+          test -d source/android-voice-client
+          find source/android-voice-client -type f | sort | head -100
+      - name: Commit extracted source
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit."
+          else
+            git commit -m "Extract Android source project"
+            git push
+          fi
