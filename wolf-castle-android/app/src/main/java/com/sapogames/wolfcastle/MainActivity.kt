@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
@@ -1206,11 +1209,13 @@ private fun GameSessionScreen(
     var nightTarget by remember(sessionId) { mutableStateOf<String?>(null) }
     var nightResult by remember(sessionId) { mutableStateOf<String?>(null) }
     var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
+    // Serialize realtime and recovery refreshes so an older response cannot
+    // overwrite a newer authoritative game snapshot.
+    val snapshotMutex = remember(sessionId) { Mutex() }
 
-    suspend fun refreshAuthoritativeSnapshot() {
+    suspend fun refreshAuthoritativeSnapshot() = snapshotMutex.withLock {
         try {
-            val freshGame = repository.loadGameSession(sessionId)
-            game = freshGame
+            var freshGame = repository.loadGameSession(sessionId)
             val phaseDeadline = runCatching {
                 freshGame.phaseEndsAt?.let {
                     java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli()
@@ -1221,8 +1226,18 @@ private fun GameSessionScreen(
             ) {
                 // The server rechecks phase_ends_at under a row lock, so multiple
                 // connected clients may safely attempt this transition.
-                runCatching { repository.advancePhase(sessionId) }
+                try {
+                    repository.advancePhase(sessionId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A pending special action or another client may legitimately
+                    // prevent this transition. The fresh read below remains authoritative.
+                }
+                // Read again because advance_phase may have changed the phase.
+                freshGame = repository.loadGameSession(sessionId)
             }
+            game = freshGame
             val freshRoster = repository.loadSessionPlayers(sessionId)
             roster = freshRoster
             gameEvents = repository.loadGameEvents(sessionId)
@@ -1230,6 +1245,8 @@ private fun GameSessionScreen(
             val roleData = repository.loadMyRole(sessionId)
             myRole = roleData?.get("role")?.toString()?.trim('"')
             notice = ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             notice = userFacingError(e)
         }
@@ -1262,6 +1279,8 @@ private fun GameSessionScreen(
                 delay(20000)
                 refreshAuthoritativeSnapshot()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             notice = "المزامنة الفورية غير متاحة حالياً؛ جارٍ استخدام التحديث الاحتياطي."
             while (true) {
