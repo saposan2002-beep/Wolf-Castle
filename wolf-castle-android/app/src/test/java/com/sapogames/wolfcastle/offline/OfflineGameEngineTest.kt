@@ -168,6 +168,26 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun invalidIndividualWolfVotesDoNotFallBackToLegacyTarget() {
+        val engine = OfflineGameEngine(Random(22))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            ),
+            nightTargetId = "villager",
+            nightVotes = mapOf("wolf" to "white")
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertEquals("An invalid individual vote must not trigger the legacy target",
+            3, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+    }
+
+    @Test
     fun forgedWolfVoteAgainstWhiteWolfIsIgnoredDuringNightResolution() {
         val engine = OfflineGameEngine(Random(21))
         val state = OfflineGameState(
