@@ -115,9 +115,17 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             alive.any { it.id == actor && (it.role == OfflineRole.WEREWOLF || it.role == OfflineRole.WHITE_WOLF) } &&
                 alive.any { it.id == target }
         }
-        val wolfTarget = validNightVotes.values.groupingBy { it }.eachCount().entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .firstOrNull()?.key ?: state.nightTargetId
+        val nightVoteCounts = validNightVotes.values.groupingBy { it }.eachCount()
+        val highestNightVoteCount = nightVoteCounts.values.maxOrNull()
+        val nightLeaders = nightVoteCounts.filterValues { it == highestNightVoteCount }.keys
+        // A tied pack vote must not silently favor the human's stored target or an
+        // alphabetically first player. Keep the legacy target only for old states
+        // that contain no individual night votes at all.
+        val wolfTarget = when {
+            nightLeaders.size == 1 -> nightLeaders.single()
+            validNightVotes.isEmpty() -> state.nightTargetId
+            else -> null
+        }
         val protected = state.protectedPlayerIds + listOfNotNull(state.protectedPlayerId)
         val victim = wolfTarget?.takeIf { it !in protected }
         val players = state.players.map { if (it.id == victim) it.copy(isAlive = false) else it }
