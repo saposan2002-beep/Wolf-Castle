@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import io.github.jan.supabase.realtime.postgres.PostgresAction
+import kotlinx.coroutines.flow.merge
 
 private val Night950 = Color(0xFF131E26)
 private val Night900 = Color(0xFF1B2B35)
@@ -1195,34 +1198,73 @@ private fun GameSessionScreen(
     var nightResult by remember(sessionId) { mutableStateOf<String?>(null) }
     var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
 
-    LaunchedEffect(sessionId) {
-        while (true) {
-            try {
-                val freshGame = repository.loadGameSession(sessionId)
-                game = freshGame
-                val phaseDeadline = runCatching {
-                    freshGame.phaseEndsAt?.let {
-                        java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli()
-                    }
-                }.getOrNull()
-                if (freshGame.phase != "finished" && phaseDeadline != null &&
-                    System.currentTimeMillis() >= phaseDeadline
-                ) {
-                    // The server rechecks phase_ends_at under a row lock, so multiple
-                    // connected clients may safely attempt this transition.
-                    runCatching { repository.advancePhase(sessionId) }
+    suspend fun refreshAuthoritativeSnapshot() {
+        try {
+            val freshGame = repository.loadGameSession(sessionId)
+            game = freshGame
+            val phaseDeadline = runCatching {
+                freshGame.phaseEndsAt?.let {
+                    java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli()
                 }
-                val freshRoster = repository.loadSessionPlayers(sessionId)
-                roster = freshRoster
-                gameEvents = repository.loadGameEvents(sessionId)
-                playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
-                val roleData = repository.loadMyRole(sessionId)
-                myRole = roleData?.get("role")?.toString()?.trim('"')
-                notice = ""
-            } catch (e: Exception) {
-                notice = userFacingError(e)
+            }.getOrNull()
+            if (freshGame.phase != "finished" && phaseDeadline != null &&
+                System.currentTimeMillis() >= phaseDeadline
+            ) {
+                // The server rechecks phase_ends_at under a row lock, so multiple
+                // connected clients may safely attempt this transition.
+                runCatching { repository.advancePhase(sessionId) }
             }
-            delay(4000)
+            val freshRoster = repository.loadSessionPlayers(sessionId)
+            roster = freshRoster
+            gameEvents = repository.loadGameEvents(sessionId)
+            playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
+            val roleData = repository.loadMyRole(sessionId)
+            myRole = roleData?.get("role")?.toString()?.trim('"')
+            notice = ""
+        } catch (e: Exception) {
+            notice = userFacingError(e)
+        }
+    }
+
+    // Realtime notifications only invalidate the local view. Every refresh reads
+    // the authoritative rows through RLS; private role data is never subscribed to.
+    LaunchedEffect(sessionId) {
+        val client = WolfCastleBackend.client
+        val channel = client.channel("game-session-$sessionId")
+        val gameChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "game_sessions"
+            filter = "id=eq.$sessionId"
+        }
+        val playerChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "session_players"
+            filter = "session_id=eq.$sessionId"
+        }
+        val eventChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "game_events"
+            filter = "session_id=eq.$sessionId"
+        }
+        try {
+            val signalJob = launch {
+                merge(gameChanges, playerChanges, eventChanges).collect {
+                    refreshAuthoritativeSnapshot()
+                }
+            }
+            channel.subscribe(blockUntilSubscribed = true)
+            refreshAuthoritativeSnapshot()
+            // Keep a slow recovery snapshot in case a device reconnects after missed events.
+            while (true) {
+                delay(20000)
+                refreshAuthoritativeSnapshot()
+            }
+            signalJob.cancel()
+        } catch (e: Exception) {
+            notice = "المزامنة الفورية غير متاحة حالياً؛ جارٍ استخدام التحديث الاحتياطي."
+            while (true) {
+                refreshAuthoritativeSnapshot()
+                delay(5000)
+            }
+        } finally {
+            runCatching { client.realtime.removeChannel(channel) }
         }
     }
 
