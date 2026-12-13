@@ -540,6 +540,9 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     var passwordRoom by remember { mutableStateOf<PublicRoom?>(null) }
     var joinPassword by remember { mutableStateOf("") }
     var activeRoom by remember { mutableStateOf<PublicRoom?>(null) }
+    var lobbyMembers by remember { mutableStateOf<List<RoomMemberRow>>(emptyList()) }
+    var lobbyProfiles by remember { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
+    var lobbyBusy by remember { mutableStateOf(false) }
     var activeGameSessionId by remember { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -569,6 +572,17 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     }
 
     LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
+    LaunchedEffect(activeRoom?.id) {
+        val roomId = activeRoom?.id ?: return@LaunchedEffect
+        while (true) {
+            runCatching {
+                val members = repository.loadRoomMembers(roomId)
+                lobbyMembers = members
+                lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
+            }.onFailure { notice = userFacingError(it) }
+            delay(3000)
+        }
+    }
     Text("الغرف", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text("الغرف العامة التي تسمح للاعبين بالانضمام.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(16.dp))
@@ -599,7 +613,39 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 Text(room.name, color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(if (room.hostName == "أنت") "أنت مضيف هذه الغرفة" else "المضيف: ${room.hostName}", color = TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                Text("تم دخولك إلى الغرفة بنجاح", color = Color(0xFFDCE7EB), fontWeight = FontWeight.SemiBold)
+                Text("أعضاء الغرفة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("${lobbyMembers.count { it.isReady }} / ${lobbyMembers.size} جاهزون", color = TextSecondary, fontSize = 12.sp)
+                lobbyMembers.forEach { member ->
+                    val player = lobbyProfiles[member.userId]
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(player?.avatarEmoji ?: "🐺", fontSize = 20.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(player?.displayName ?: "لاعب", color = TextPrimary, fontSize = 12.sp)
+                            Text("المقعد ${member.seatNo ?: "—"}", color = TextSecondary, fontSize = 10.sp)
+                        }
+                        Text(if (member.isReady) "جاهز" else "بانتظار الجاهزية",
+                            color = if (member.isReady) Color(0xFFB7D4C1) else Color(0xFFFFD38A), fontSize = 10.sp)
+                    }
+                }
+                val myLobbyMember = lobbyMembers.firstOrNull { it.userId == runCatching { repository.currentUserId() }.getOrDefault("") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val nextReady = !(myLobbyMember?.isReady ?: false)
+                        scope.launch {
+                            lobbyBusy = true
+                            try {
+                                repository.setRoomReady(room.id, nextReady)
+                                lobbyMembers = repository.loadRoomMembers(room.id)
+                                notice = if (nextReady) "تم تسجيل جاهزيتك." else "تم إلغاء جاهزيتك."
+                            } catch (e: Exception) { notice = userFacingError(e) }
+                            finally { lobbyBusy = false }
+                        }
+                    },
+                    enabled = !lobbyBusy && myLobbyMember != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (myLobbyMember?.isReady == true) "إلغاء الجاهزية" else "أنا جاهز") }
                 Spacer(Modifier.height(12.dp))
                 LobbyVoiceControls(room.id)
                 Spacer(Modifier.height(10.dp))
