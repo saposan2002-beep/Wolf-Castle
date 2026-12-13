@@ -430,8 +430,8 @@ reset role;
 
 -- Pending shot/revenge windows expire, reject late clicks, and resume the saved phase once.
 insert into public.game_sessions(id,room_id,phase,round_no,phase_ends_at,next_phase) values
-('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','night',1,now()-interval '1 second','day'),
-('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()-interval '1 second',null),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','night',1,now()-interval '1 hour','day'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()-interval '1 hour',null),
 ('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()+interval '1 minute','night');
 
 insert into public.session_players(session_id,user_id,alive) values
@@ -492,13 +492,20 @@ declare failed boolean;
 begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  if (select phase_ends_at >= now() from public.game_sessions where id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0') then
+    raise exception 'timeout fixture deadline must be in the past';
+  end if;
   failed:=false;
   begin
     perform public.resolve_pending_action('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0',
       (select id from public.pending_actions where session_id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0' and not resolved),
       '44444444-4444-4444-8444-444444444444');
   exception when others then
-    failed:=position('انتهت مهلة الإجراء الخاص' in sqlerrm)>0;
+    if position('انتهت مهلة الإجراء الخاص' in sqlerrm)>0 then
+      failed:=true;
+    else
+      raise exception 'late hunter action returned an unexpected error: %', sqlerrm;
+    end if;
   end;
   if not failed then raise exception 'late hunter action must be rejected'; end if;
 end
