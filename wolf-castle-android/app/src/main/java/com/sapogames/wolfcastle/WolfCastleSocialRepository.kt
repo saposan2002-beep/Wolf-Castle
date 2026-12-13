@@ -200,9 +200,9 @@ class WolfCastleSocialRepository {
         client.postgrest.rpc("cast_vote", GameVoteParams(sessionId, targetId))
     }
 
-    suspend fun submitNightAction(sessionId: String, targetId: String) {
+    suspend fun submitNightAction(sessionId: String, targetId: String): JsonObject {
         requireSignedIn()
-        client.postgrest.rpc("submit_night_action", GameVoteParams(sessionId, targetId))
+        return client.postgrest.rpc("submit_night_action", GameVoteParams(sessionId, targetId)).decodeAs<JsonObject>()
     }
 
     suspend fun sendFriendRequest(playerId: String): String {
