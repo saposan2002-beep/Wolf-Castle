@@ -84,7 +84,15 @@ Deno.serve(async (req) => {
 
     if (action === 'sync') {
       const svc = new RoomServiceClient(httpUrl(url), key, secret)
-      const parts = await svc.listParticipants(session_id)
+      let parts = await svc.listParticipants(session_id)
+      // Wait briefly for LiveKit to register the participant after room.connect().
+      for (let attempt = 0; attempt < 5 && !parts.some((p) => p.identity === user.id); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        parts = await svc.listParticipants(session_id)
+      }
+      if (!parts.some((p) => p.identity === user.id)) {
+        return json({ error: 'participant_not_ready' }, 409)
+      }
       await Promise.all(parts.map((p) => {
         const player = players.find((x) => x.user_id === p.identity)
         if (!player) return svc.removeParticipant(session_id, p.identity)
