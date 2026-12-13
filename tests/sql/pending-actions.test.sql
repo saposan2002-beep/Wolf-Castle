@@ -33,7 +33,7 @@ begin
     raise exception 'avenger listing should expose only own revenge; count %, id %',n,got;
   end if;
 
-  perform set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+  perform set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
   failed:=false;
   begin
     perform * from public.get_my_pending_actions('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
