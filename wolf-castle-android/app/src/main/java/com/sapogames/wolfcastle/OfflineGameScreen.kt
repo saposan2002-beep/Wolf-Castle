@@ -97,7 +97,7 @@ internal fun OfflineGameScreen(onBack: () -> Unit, playerName: String = "أنت"
             } else if (s.pendingHunterId == null) when (s.phase) {
                 OfflinePhase.NIGHT -> {
                     Text("الليل: اختر هدفك إذا كان دورك يملك قدرة ليلية.", color = Color(0xFFB0C0C7), fontSize = 12.sp)
-                    if (human?.isAlive == true && !s.humanNightActionUsed && human.role in listOf(OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD, OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF)) {
+                    if (human?.isAlive == true && !s.humanNightActionUsed && human.role in listOf(OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD, OfflineRole.WEREWOLF)) {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             items(s.livingPlayers.filter { it.id != human.id }, key = { it.id }) { p ->
                                 val label = when (human.role) {
