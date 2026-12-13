@@ -1067,3 +1067,24 @@ BEGIN
   RETURN request_id;
 END;
 $$;
+
+
+-- Mock pg_cron for migration tests; production uses the Supabase-managed scheduler.
+CREATE SCHEMA IF NOT EXISTS cron;
+CREATE TABLE IF NOT EXISTS cron.jobs (
+  jobname text PRIMARY KEY,
+  schedule text NOT NULL,
+  command text NOT NULL
+);
+CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO cron.jobs(jobname,schedule,command)
+  VALUES($1,$2,$3)
+  ON CONFLICT(jobname) DO UPDATE
+    SET schedule=excluded.schedule, command=excluded.command;
+  RETURN 1;
+END;
+$$;
