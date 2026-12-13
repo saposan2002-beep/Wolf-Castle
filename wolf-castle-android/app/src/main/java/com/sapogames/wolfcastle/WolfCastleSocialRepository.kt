@@ -172,6 +172,13 @@ private data class ResolvePendingActionParams(
 )
 
 @Serializable
+private data class ResolveLeaderTiebreakParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_action_id") val actionId: Long,
+    @SerialName("p_target") val targetId: String
+)
+
+@Serializable
 private data class PlayerIdParams(@SerialName("p_player_id") val playerId: String)
 
 @Serializable
@@ -291,6 +298,14 @@ class WolfCastleSocialRepository {
         client.postgrest.rpc(
             "resolve_pending_action",
             ResolvePendingActionParams(sessionId, actionId, targetId)
+        )
+    }
+
+    suspend fun resolveLeaderTiebreak(sessionId: String, actionId: Long, targetId: String) {
+        requireSignedIn()
+        client.postgrest.rpc(
+            "resolve_leader_tiebreak",
+            ResolveLeaderTiebreakParams(sessionId, actionId, targetId)
         )
     }
 
