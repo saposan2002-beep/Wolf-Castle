@@ -117,7 +117,7 @@ fun LobbyVoiceControls(roomId: String) {
         }
     }
 
-    Text("الدردشة الصوتية", color = TextPrimary, fontSize = 14.sp)
+    Text("الدردشة الصوتية", color = Color(0xFFE7D6B8), fontSize = 14.sp)
     Spacer(Modifier.height(7.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!connected) {
@@ -175,6 +175,6 @@ fun LobbyVoiceControls(roomId: String) {
     }
     if (message.isNotBlank()) {
         Spacer(Modifier.height(6.dp))
-        Text(message, color = if (connected) Color(0xFFB7D4C1) else TextSecondary, fontSize = 10.sp)
+        Text(message, color = if (connected) Color(0xFFB7D4C1) else Color(0xFF9EADB5), fontSize = 10.sp)
     }
 }
