@@ -19,22 +19,6 @@ data class LocalMatchState(
     val livingPlayers get() = players.filter { it.isAlive }
 }
 
-@Serializable
-data class LocalMatchPlayer(
-    val id: String,
-    val name: String,
-    val role: OfflineRole,
-    val isAlive: Boolean = true
-)
-
-@Serializable
-data class PassAndPlayPlayer(
-    val id: String,
-    val name: String,
-    val role: OfflineRole,
-    val isAlive: Boolean = true
-)
-
 class LocalPassAndPlayMatchEngine {
     fun start(players: List<PassAndPlayPlayer>): LocalMatchState {
         require(players.size in 6..16)
