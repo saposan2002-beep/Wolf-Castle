@@ -74,11 +74,12 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> state.copy(
                 protectedPlayerId = target.id, protectedPlayerIds = state.protectedPlayerIds + target.id, humanNightActionUsed = true, log = state.log + "اخترت حماية ${target.name}."
             )
-            OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> state.copy(
+            OfflineRole.WEREWOLF -> state.copy(
                 nightTargetId = target.id,
                 nightVotes = state.nightVotes + (human.id to target.id), humanNightActionUsed = true,
                 log = state.log + "تم تسجيل اختيارك الليلي."
             )
+            OfflineRole.WHITE_WOLF -> error("قدرات الذئب الأبيض غير مفعلة بعد")
             else -> error("هذا الدور لا يملك فعلاً ليلياً حالياً")
         }
     }
@@ -90,7 +91,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         var next = state
         alive.filter { !it.isHuman }.forEach { bot ->
             when (bot.role) {
-                OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> {
+                OfflineRole.WEREWOLF -> {
                     val target = alive.filter { candidate ->
                         candidate.id != bot.id &&
                             candidate.role != OfflineRole.WEREWOLF &&
@@ -112,7 +113,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
         val alive = state.livingPlayers
         val validNightVotes = state.nightVotes.filter { (actor, target) ->
-            alive.any { it.id == actor && (it.role == OfflineRole.WEREWOLF || it.role == OfflineRole.WHITE_WOLF) } &&
+            alive.any { it.id == actor && it.role == OfflineRole.WEREWOLF } &&
                 alive.any { it.id == target }
         }
         val nightVoteCounts = validNightVotes.values.groupingBy { it }.eachCount()
@@ -159,7 +160,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         living.filter { !it.isHuman }.forEach { bot ->
             val candidates = living.filterNot { it.id == bot.id }
             if (candidates.isNotEmpty()) {
-                val target = if (bot.role == OfflineRole.WEREWOLF || bot.role == OfflineRole.WHITE_WOLF) {
+                val target = if (bot.role == OfflineRole.WEREWOLF) {
                     candidates.filter { it.role.faction == OfflineFaction.VILLAGE }.ifEmpty { candidates }.random(random)
                 } else {
                     candidates.filter { it.role == OfflineRole.WEREWOLF }.randomOrNull(random)
