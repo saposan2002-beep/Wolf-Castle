@@ -285,8 +285,8 @@ private fun WolfCastleHome(
 
             when (tab) {
                 HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it })
-                HomeTab.ROOMS -> RoomsPreview(message, { message = it })
-                HomeTab.FRIENDS -> FriendsPreview()
+                HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
+                HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
                 HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
             }
         }
@@ -383,44 +383,199 @@ private fun PreviewRoomCard(name: String, details: String, status: String) {
 }
 
 @Composable
-private fun RoomsPreview(message: String, setMessage: (String) -> Unit) {
+private fun RoomsScreen(isAuthenticated: Boolean) {
+    val repository = remember { WolfCastleSocialRepository() }
+    val scope = rememberCoroutineScope()
+    var rooms by remember { mutableStateOf<List<PublicRoom>>(emptyList()) }
+    var roomName by remember { mutableStateOf("") }
+    var showCreate by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    suspend fun refresh() {
+        loading = true
+        try {
+            rooms = repository.listPublicRooms()
+            notice = if (rooms.isEmpty()) "لا توجد غرف عامة متاحة حالياً." else ""
+        } catch (e: Exception) {
+            notice = e.message?.take(180) ?: "تعذر تحميل الغرف."
+        } finally { loading = false }
+    }
+
+    LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
     Text("الغرف", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    Text("اختر طريقة اللعب التي تناسب مجموعتك.", color = TextSecondary, fontSize = 12.sp)
-    Spacer(Modifier.height(18.dp))
-    Button(onClick = { setMessage("نموذج إنشاء الغرفة قيد التصميم؛ لم يتم إنشاء غرفة فعلية.") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+    Text("أنشئ غرفة أو انضم إلى لاعبين آخرين.", color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(16.dp))
+    if (!isAuthenticated) {
+        EmptyState("استكشف الغرف بعد تسجيل الدخول", "سجّل الدخول لإنشاء غرفة أو استعراض الغرف العامة.")
+        return
+    }
+    Button(onClick = { roomName = ""; showCreate = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
         Text("＋  إنشاء غرفة جديدة")
     }
-    Spacer(Modifier.height(12.dp))
-    OutlinedButton(onClick = { setMessage("قائمة الغرف العامة ستظهر بعد ربط الخدمة بالخادم.") }, modifier = Modifier.fillMaxWidth()) {
-        Text("استكشاف الغرف العامة", color = TextPrimary)
+    OutlinedButton(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth()) {
+        if (loading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+        else Text("تحديث قائمة الغرف", color = TextPrimary)
     }
-    if (message.isNotBlank()) {
-        Spacer(Modifier.height(12.dp))
-        Text(message, color = Color(0xFFFFD38A), fontSize = 11.sp)
+    if (notice.isNotBlank()) {
+        Spacer(Modifier.height(10.dp))
+        Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
-    Spacer(Modifier.height(20.dp))
-    Text("أمثلة على الغرف", color = TextPrimary, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(10.dp))
-    PreviewRoomCard("غابة منتصف الليل", "كلاسيكية • 8 مقاعد", "مثال")
-    Spacer(Modifier.height(10.dp))
-    PreviewRoomCard("قلعة الظلال", "مخصصة • 12 مقعداً", "مثال")
+    rooms.forEach { room ->
+        Surface(Modifier.fillMaxWidth().padding(top = 9.dp), shape = RoundedCornerShape(16.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+            Column(Modifier.padding(14.dp)) {
+                Text(room.name, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text("المضيف: " + room.hostName, color = TextSecondary, fontSize = 10.sp)
+                Text(room.memberCount.toString() + " / " + room.maxPlayers + " لاعب", color = TextSecondary, fontSize = 10.sp)
+                if (room.status == "waiting") {
+                    Button(onClick = {
+                        scope.launch {
+                            try {
+                                repository.joinRoom(room.id)
+                                notice = "تم الانضمام إلى غرفة " + room.name
+                                refresh()
+                            } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر الانضمام." }
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                        Text("انضم إلى الغرفة")
+                    }
+                }
+            }
+        }
+    }
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("إنشاء غرفة") },
+            text = {
+                OutlinedTextField(
+                    value = roomName,
+                    onValueChange = { roomName = it.take(40) },
+                    label = { Text("اسم الغرفة") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = roomName.trim().length in 2..40, onClick = {
+                    showCreate = false
+                    scope.launch {
+                        try {
+                            repository.createRoom(roomName)
+                            notice = "تم إنشاء الغرفة بنجاح."
+                            refresh()
+                        } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر إنشاء الغرفة." }
+                    }
+                }) { Text("إنشاء") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("إلغاء") } }
+        )
+    }
 }
 
 @Composable
-private fun FriendsPreview() {
+private fun FriendsScreen(isAuthenticated: Boolean) {
+    val repository = remember { WolfCastleSocialRepository() }
+    val scope = rememberCoroutineScope()
+    var playerId by remember { mutableStateOf("") }
+    var friends by remember { mutableStateOf<List<SocialPlayer>>(emptyList()) }
+    var requests by remember { mutableStateOf<List<FriendRequestRow>>(emptyList()) }
+    var senders by remember { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
     var notice by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    suspend fun refresh() {
+        loading = true
+        try {
+            friends = repository.loadFriends()
+            requests = repository.loadIncomingFriendRequests()
+            senders = repository.findPlayersByIds(requests.map { it.senderId }).associateBy { it.id }
+            notice = ""
+        } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر تحميل بيانات الأصدقاء." }
+        finally { loading = false }
+    }
+
+    LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
     Text("الأصدقاء", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    Text("كوّن مجموعتك وادعُ أصدقاءك إلى الغرف.", color = TextSecondary, fontSize = 12.sp)
-    Spacer(Modifier.height(18.dp))
-    OutlinedButton(onClick = { notice = "إضافة الأصدقاء ستُفعّل بعد ربط نظام الحسابات والخادم." }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Border)) {
-        Text("＋  إضافة صديق (قريباً)", color = TextPrimary)
+    Text("أضف اللاعبين باستخدام معرّف Wolf Castle.", color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(16.dp))
+    if (!isAuthenticated) {
+        EmptyState("الأصدقاء بانتظارك", "سجّل الدخول لإرسال طلبات الصداقة وإدارة قائمتك.")
+        return
+    }
+    OutlinedTextField(
+        value = playerId,
+        onValueChange = { playerId = it.uppercase().take(24); notice = "" },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("معرّف اللاعب") },
+        placeholder = { Text("مثال: WC-1234ABCD") },
+        singleLine = true
+    )
+    Button(onClick = {
+        scope.launch {
+            try {
+                repository.sendFriendRequest(playerId)
+                playerId = ""
+                notice = "تم إرسال طلب الصداقة."
+                refresh()
+            } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر إرسال الطلب." }
+        }
+    }, enabled = playerId.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+        Text("إرسال طلب صداقة")
+    }
+    OutlinedButton(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth()) {
+        if (loading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+        else Text("تحديث الأصدقاء والطلبات", color = TextPrimary)
     }
     if (notice.isNotBlank()) {
         Spacer(Modifier.height(8.dp))
         Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
-    Spacer(Modifier.height(20.dp))
-    EmptyState("لا توجد بيانات أصدقاء بعد", "ستظهر طلبات الصداقة والأصدقاء المتصلون هنا بعد ربط النظام.")
+    if (requests.isNotEmpty()) {
+        Spacer(Modifier.height(18.dp))
+        Text("طلبات الصداقة الواردة", color = TextPrimary, fontWeight = FontWeight.Bold)
+        requests.forEach { request ->
+            val sender = senders[request.senderId]
+            Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(sender?.displayName ?: "لاعب Wolf Castle", color = TextPrimary)
+                    Text(sender?.playerId ?: request.senderId.take(8), color = TextSecondary, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            scope.launch {
+                                try { repository.respondToFriendRequest(request.id, true); refresh(); notice = "تم قبول طلب الصداقة." }
+                                catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر قبول الطلب." }
+                            }
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("قبول") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                try { repository.respondToFriendRequest(request.id, false); refresh(); notice = "تم رفض طلب الصداقة." }
+                                catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر رفض الطلب." }
+                            }
+                        }, modifier = Modifier.weight(1f)) { Text("رفض", color = TextPrimary) }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    Text("قائمة الأصدقاء", color = TextPrimary, fontWeight = FontWeight.Bold)
+    if (friends.isEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        EmptyState("لا يوجد أصدقاء بعد", "سيظهر أصدقاؤك هنا بعد قبول طلبات الصداقة.")
+    } else {
+        friends.forEach { friend ->
+            Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(friend.avatarEmoji, fontSize = 25.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(friend.displayName, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(friend.playerId, color = TextSecondary, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
