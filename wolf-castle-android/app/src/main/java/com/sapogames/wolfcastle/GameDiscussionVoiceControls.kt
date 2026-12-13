@@ -91,6 +91,7 @@ fun GameDiscussionVoiceControls(
     var lastSyncedAlive by remember(sessionId) { mutableStateOf(isAlive) }
 
     val phaseAllowsDiscussion = phase == "day" || phase == "finished"
+    val playerCanSpeakInPhase = phase == "finished" || (phase == "day" && isAlive)
 
     fun connectVoice() {
         if (loading || connected) return
@@ -153,7 +154,7 @@ fun GameDiscussionVoiceControls(
         if (granted) {
             scope.launch {
                 try {
-                    if (!phaseAllowsDiscussion || !isAlive || !serverAllowsPublish) {
+                    if (!playerCanSpeakInPhase || !serverAllowsPublish) {
                         message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
                         return@launch
                     }
@@ -175,7 +176,7 @@ fun GameDiscussionVoiceControls(
         if (connected && (lastSyncedPhase != phase || lastSyncedAlive != isAlive)) {
             // Fail closed immediately on phases where speaking is forbidden.
             // Do not leave a previously-open microphone active while the server sync runs.
-            if (!phaseAllowsDiscussion || !isAlive) {
+            if (!playerCanSpeakInPhase) {
                 serverAllowsPublish = false
                 if (microphoneEnabled) {
                     try {
@@ -200,7 +201,7 @@ fun GameDiscussionVoiceControls(
                 serverAllowsPublish = syncResult.can_publish
                 lastSyncedPhase = phase
                 lastSyncedAlive = isAlive
-                message = if (phaseAllowsDiscussion && isAlive) {
+                message = if (playerCanSpeakInPhase) {
                     "تم تحديث صلاحيات الصوت حسب مرحلة المباراة."
                 } else {
                     "تم إيقاف التحدث لهذه المرحلة. يمكنك الاستماع فقط."
@@ -270,7 +271,7 @@ fun GameDiscussionVoiceControls(
                         onClick = {
                             scope.launch {
                                 val next = !microphoneEnabled
-                                if (next && (!phaseAllowsDiscussion || !isAlive || !serverAllowsPublish)) {
+                                if (next && (!playerCanSpeakInPhase || !serverAllowsPublish)) {
                                     message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
                                     return@launch
                                 }
@@ -292,7 +293,7 @@ fun GameDiscussionVoiceControls(
                                 }
                             }
                         },
-                        enabled = microphoneEnabled || (phaseAllowsDiscussion && isAlive && serverAllowsPublish),
+                        enabled = microphoneEnabled || (playerCanSpeakInPhase && serverAllowsPublish),
                     ) {
                         Icon(
                             if (microphoneEnabled) Icons.Outlined.Mic else Icons.Outlined.MicOff,
