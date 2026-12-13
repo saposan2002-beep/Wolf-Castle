@@ -335,6 +335,65 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun pendingNightHunterShotBlocksStartingDayVoting() {
+        val engine = OfflineGameEngine(Random(26))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER),
+            OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+            OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+            OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER),
+            OfflinePlayer("v4", "قروي 4", OfflineRole.VILLAGER)
+        )
+        val afterNight = engine.resolveNight(
+            OfflineGameState(players = players, nightVotes = mapOf("wolf" to "hunter"))
+        )
+
+        assertEquals("hunter", afterNight.pendingHunterId)
+        assertEquals(OfflinePhase.DAY, afterNight.phase)
+        var rejected = false
+        try {
+            engine.beginVoting(afterNight)
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+        assertTrue("Day voting must wait for the hunter's shot", rejected)
+    }
+
+    @Test
+    fun pendingVoteHunterShotBlocksTheNextNight() {
+        val engine = OfflineGameEngine(Random(27))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER),
+            OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+            OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER),
+            OfflinePlayer("v3", "قروي 3", OfflineRole.VILLAGER),
+            OfflinePlayer("v4", "قروي 4", OfflineRole.VILLAGER)
+        )
+        val afterVote = engine.resolveVote(
+            OfflineGameState(
+                players = players,
+                phase = OfflinePhase.VOTE,
+                votes = mapOf(
+                    "wolf" to "hunter", "v1" to "hunter", "v2" to "hunter",
+                    "v3" to "hunter", "v4" to "hunter"
+                )
+            )
+        )
+
+        assertEquals("hunter", afterVote.pendingHunterId)
+        assertEquals(OfflinePhase.NIGHT, afterVote.phase)
+        var rejected = false
+        try {
+            engine.runBotNightActions(afterVote)
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+        assertTrue("The next night must wait for the hunter's shot", rejected)
+    }
+
+    @Test
     fun deadPlayerCannotCastVote() {
         val engine = OfflineGameEngine(Random(11))
         val state = OfflineGameState(
