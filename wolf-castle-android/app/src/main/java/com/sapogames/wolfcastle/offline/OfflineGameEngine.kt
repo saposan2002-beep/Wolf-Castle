@@ -163,6 +163,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         checkNoPendingHunterAction(state)
         require(state.livingPlayers.any { it.id == voterId }) { "المصوّت غير حي أو غير موجود" }
         require(state.livingPlayers.any { it.id == targetId }) { "الهدف غير صالح" }
+        require(voterId != targetId) { "لا يمكنك التصويت ضد نفسك" }
         return state.copy(votes = state.votes + (voterId to targetId))
     }
 
@@ -191,7 +192,9 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         check(state.phase == OfflinePhase.VOTE && state.winner == null)
         checkNoPendingHunterAction(state)
         val aliveIds = state.livingPlayers.map { it.id }.toSet()
-        val validVotes = state.votes.filter { (voter, target) -> voter in aliveIds && target in aliveIds }
+        val validVotes = state.votes.filter { (voter, target) ->
+            voter in aliveIds && target in aliveIds && voter != target
+        }
         val voteCounts = validVotes.values.groupingBy { it }.eachCount()
         val highestVoteCount = voteCounts.values.maxOrNull()
         val leaders = voteCounts.filterValues { it == highestVoteCount }.keys
