@@ -74,7 +74,7 @@ fun GameReactionPanel(
                     runCatching {
                         channel.broadcast(
                             event = "reaction",
-                            payload = buildJsonObject {
+                            message = buildJsonObject {
                                 put("emoji", emoji)
                                 put("sender_id", myUserId)
                             }
