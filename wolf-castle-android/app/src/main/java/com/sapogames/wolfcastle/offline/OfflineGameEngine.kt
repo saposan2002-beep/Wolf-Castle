@@ -134,9 +134,16 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         // A tied pack vote must not silently favor the human's stored target or an
         // alphabetically first player. Keep the legacy target only for old states
         // that contain no individual night votes at all.
+        val legacyWolfTarget = state.nightTargetId?.takeIf { targetId ->
+            alive.any {
+                it.id == targetId &&
+                    it.role != OfflineRole.WEREWOLF &&
+                    it.role != OfflineRole.WHITE_WOLF
+            }
+        }
         val wolfTarget = when {
             nightLeaders.size == 1 -> nightLeaders.single()
-            state.nightVotes.isEmpty() -> state.nightTargetId
+            state.nightVotes.isEmpty() -> legacyWolfTarget
             else -> null
         }
         val protected = state.protectedPlayerIds + listOfNotNull(state.protectedPlayerId)
