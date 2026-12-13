@@ -634,12 +634,16 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                             color = if (member.isReady) Color(0xFFB7D4C1) else Color(0xFFFFD38A), fontSize = 10.sp)
                     }
                 }
-                if (room.hostName == "أنت") {
+                val myLobbyMember = lobbyMembers.firstOrNull { it.userId == runCatching { repository.currentUserId() }.getOrDefault("") }
+                // The room creator is inserted into seat 1; use the authenticated user ID,
+                // never a display-name comparison, to decide who controls room setup.
+                val roomOwnerId = lobbyMembers.firstOrNull { it.seatNo == 1 }?.userId
+                val isRoomHost = myLobbyMember?.userId != null && myLobbyMember.userId == roomOwnerId
+                if (isRoomHost) {
                     Spacer(Modifier.height(12.dp))
                     RoomRoleSetupPanel(room.id)
                     Spacer(Modifier.height(12.dp))
                 }
-                val myLobbyMember = lobbyMembers.firstOrNull { it.userId == runCatching { repository.currentUserId() }.getOrDefault("") }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -660,23 +664,27 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 Spacer(Modifier.height(12.dp))
                 LobbyVoiceControls(room.id)
                 Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = {
-                        scope.launch {
-                            loading = true
-                            try {
-                                activeGameSessionId = repository.startGame(room.id)
-                                notice = ""
-                            } catch (e: Exception) {
-                                notice = userFacingError(e)
-                            } finally { loading = false }
-                        }
-                    },
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
-                ) {
-                    Text(if (loading) "جارٍ بدء المباراة..." else "بدء المباراة")
+                if (isRoomHost) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                try {
+                                    activeGameSessionId = repository.startGame(room.id)
+                                    notice = ""
+                                } catch (e: Exception) {
+                                    notice = userFacingError(e)
+                                } finally { loading = false }
+                            }
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
+                    ) {
+                        Text(if (loading) "جارٍ بدء المباراة..." else "بدء المباراة")
+                    }
+                } else {
+                    Text("بانتظار مالك الغرفة لبدء المباراة وإعداد الأدوار.", color = TextSecondary, fontSize = 11.sp)
                 }
                 if (notice.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
