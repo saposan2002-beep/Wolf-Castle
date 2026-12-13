@@ -55,7 +55,7 @@ fun GameReactionPanel(
 
     LaunchedEffect(sessionId, myUserId) {
         val client = WolfCastleBackend.client
-        val channel = client.realtime.channel("wolf-game:$sessionId") {
+        val channel = client.realtime.createChannel("wolf-game:$sessionId") {
             isPrivate = true
             broadcast {
                 acknowledgeBroadcasts = true
