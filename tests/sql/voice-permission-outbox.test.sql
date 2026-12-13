@@ -98,3 +98,21 @@ END
 $noise_assert$;
 
 SELECT 'voice permission outbox tests passed' AS result;
+
+
+DO $retry_schedule_assert$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM cron.jobs
+    WHERE jobname='wolf-castle-voice-permission-retry'
+      AND schedule='* * * * *'
+      AND command='select public.dispatch_pending_voice_permission_sync();'
+  ) THEN
+    RAISE EXCEPTION 'pending voice permission events must have a scheduled retry worker';
+  END IF;
+
+  IF has_function_privilege('anon','public.dispatch_pending_voice_permission_sync()','EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not invoke the internal voice outbox dispatcher';
+  END IF;
+END
+$retry_schedule_assert$;
