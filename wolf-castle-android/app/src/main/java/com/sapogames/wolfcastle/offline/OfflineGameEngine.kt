@@ -206,8 +206,18 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
     private fun determineWinner(players: List<OfflinePlayer>): OfflineFaction? {
         val alive = players.filter { it.isAlive }
         val wolves = alive.count { it.role == OfflineRole.WEREWOLF }
+        val whiteWolves = alive.count { it.role == OfflineRole.WHITE_WOLF }
         val village = alive.count { it.role.faction == OfflineFaction.VILLAGE }
-        return when { wolves == 0 -> OfflineFaction.VILLAGE; village == 0 && alive.any { it.role == OfflineRole.WHITE_WOLF } -> OfflineFaction.NEUTRAL; wolves >= village -> OfflineFaction.WOLVES; else -> null }
+
+        return when {
+            // The white wolf is an independent survivor, not a member of the wolf team.
+            alive.size == 1 && whiteWolves == 1 -> OfflineFaction.NEUTRAL
+            // The village cannot win while an independent white wolf is still alive.
+            wolves == 0 && whiteWolves == 0 -> OfflineFaction.VILLAGE
+            // The regular pack wins only when no independent white wolf remains.
+            whiteWolves == 0 && wolves >= village -> OfflineFaction.WOLVES
+            else -> null
+        }
     }
 }
 
