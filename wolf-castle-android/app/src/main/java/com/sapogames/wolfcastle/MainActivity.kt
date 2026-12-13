@@ -628,6 +628,11 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                             color = if (member.isReady) Color(0xFFB7D4C1) else Color(0xFFFFD38A), fontSize = 10.sp)
                     }
                 }
+                if (room.hostName == "أنت") {
+                    Spacer(Modifier.height(12.dp))
+                    RoomRoleSetupPanel(room.id)
+                    Spacer(Modifier.height(12.dp))
+                }
                 val myLobbyMember = lobbyMembers.firstOrNull { it.userId == runCatching { repository.currentUserId() }.getOrDefault("") }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
