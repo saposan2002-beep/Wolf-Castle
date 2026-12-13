@@ -20,7 +20,7 @@ android {
         buildConfigField(
             "String",
             "SUPABASE_PUBLISHABLE_KEY",
-            "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}}\""
+            "\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\""
         )
     }
 
