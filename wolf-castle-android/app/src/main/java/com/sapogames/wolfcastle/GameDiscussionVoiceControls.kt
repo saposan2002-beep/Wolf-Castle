@@ -45,6 +45,7 @@ import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -119,6 +120,8 @@ fun GameDiscussionVoiceControls(
                     runCatching { room.disconnect() }
                     throw connectError
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 message = e.message?.take(150) ?: "تعذر الاتصال بصوت المباراة."
             } finally {
@@ -127,23 +130,49 @@ fun GameDiscussionVoiceControls(
         }
     }
 
+    // Joining as a listener does not require microphone permission.
+    // Ask for permission only when the player explicitly enables their mic.
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) connectVoice()
-        else message = "يجب السماح باستخدام الميكروفون لتشغيل صوت المناقشة."
-    }
-
-    fun requestOrConnect() {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) connectVoice()
-        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        if (granted) {
+            scope.launch {
+                try {
+                    if (!phaseAllowsDiscussion || !serverAllowsPublish) {
+                        message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
+                        return@launch
+                    }
+                    liveRoom?.localParticipant?.setMicrophoneEnabled(true)
+                    microphoneEnabled = true
+                    message = "الميكروفون يعمل."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    message = error.message?.take(120) ?: "تعذر تشغيل الميكروفون."
+                }
+            }
+        } else {
+            message = "يمكنك الاستماع دون تفعيل الميكروفون."
+        }
     }
 
     LaunchedEffect(sessionId, phase, connected) {
         if (connected && lastSyncedPhase != phase) {
+            // Fail closed immediately on phases where speaking is forbidden.
+            // Do not leave a previously-open microphone active while the server sync runs.
+            if (!phaseAllowsDiscussion) {
+                serverAllowsPublish = false
+                if (microphoneEnabled) {
+                    try {
+                        liveRoom?.localParticipant?.setMicrophoneEnabled(false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The server-side sync below also revokes publish permission.
+                    }
+                    microphoneEnabled = false
+                }
+            }
             try {
                 val syncResult = WolfCastleBackend.client.functions.invoke(
                     function = "livekit-token",
@@ -154,16 +183,18 @@ fun GameDiscussionVoiceControls(
                 ).body<GameVoiceSyncResponse>()
                 serverAllowsPublish = syncResult.can_publish
                 lastSyncedPhase = phase
-                if (!phaseAllowsDiscussion && microphoneEnabled) {
-                    liveRoom?.localParticipant?.setMicrophoneEnabled(false)
-                    microphoneEnabled = false
-                }
                 message = if (phaseAllowsDiscussion) {
                     "تم تحديث صلاحيات الصوت حسب مرحلة المباراة."
                 } else {
                     "تم إيقاف التحدث لهذه المرحلة. يمكنك الاستماع فقط."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
+                if (!phaseAllowsDiscussion) {
+                    serverAllowsPublish = false
+                    microphoneEnabled = false
+                }
                 message = "تعذر مزامنة صلاحيات الصوت: " + (e.message?.take(100) ?: "خطأ بالخادم")
             }
         }
@@ -187,7 +218,7 @@ fun GameDiscussionVoiceControls(
         ) {
             if (!connected) {
                 Button(
-                    onClick = { requestOrConnect() },
+                    onClick = { connectVoice() },
                     enabled = !loading,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB98545))
@@ -216,17 +247,25 @@ fun GameDiscussionVoiceControls(
                                     message = "الميكروفون غير متاح لك في مرحلة المباراة الحالية."
                                     return@launch
                                 }
+                                if (next && ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.RECORD_AUDIO
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    return@launch
+                                }
                                 try {
                                     liveRoom?.localParticipant?.setMicrophoneEnabled(next)
                                     microphoneEnabled = next
                                     message = if (next) "الميكروفون يعمل." else "الميكروفون مكتوم."
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
-                                    microphoneEnabled = false
-                                    message = e.message?.take(120) ?: "رفض الخادم تغيير صلاحية الميكروفون."
+                                    message = e.message?.take(120) ?: "تعذر تغيير حالة الميكروفون."
                                 }
                             }
                         },
-                        enabled = phaseAllowsDiscussion && serverAllowsPublish,
+                        enabled = microphoneEnabled || (phaseAllowsDiscussion && serverAllowsPublish),
                     ) {
                         Icon(
                             if (microphoneEnabled) Icons.Outlined.Mic else Icons.Outlined.MicOff,
@@ -240,7 +279,13 @@ fun GameDiscussionVoiceControls(
                 OutlinedButton(
                     onClick = {
                         scope.launch {
-                            runCatching { liveRoom?.disconnect() }
+                            try {
+                                liveRoom?.disconnect()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // Clear the local connection state even if disconnect reports an error.
+                            }
                             liveRoom = null
                             connected = false
                             microphoneEnabled = false
