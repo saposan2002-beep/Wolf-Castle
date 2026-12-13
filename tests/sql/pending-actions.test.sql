@@ -379,5 +379,28 @@ begin
 end
 $room_started$;
 
+
+
+-- Owner can start a fully ready room; the production start_game distributes roles and changes status.
+do $owner_start_success$
+declare sid uuid; n integer; w integer; v integer; room_state text;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','30303030-3030-4303-8303-303030303030',true);
+  sid:=public.start_game('80808080-8080-4808-8808-808080808080');
+  if sid is null then raise exception 'room owner should receive a game session id'; end if;
+  execute 'reset role';
+
+  select count(*) into n from public.session_players where session_id=sid;
+  select count(*) into w from public.private_player_roles where session_id=sid and role_key='werewolf';
+  select count(*) into v from public.private_player_roles where session_id=sid and role_key='villager';
+  select status into room_state from public.rooms where id='80808080-8080-4808-8808-808080808080';
+  if n<>4 or w<>1 or v<>3 or room_state<>'playing' then
+    raise exception 'owner start should create 4 seats (1 wolf, 3 villagers) and set room playing; got %, %, %, %',
+      n,w,v,room_state;
+  end if;
+end
+$owner_start_success$;
+
 reset role;
 select 'pending action SQL tests passed' as result;
