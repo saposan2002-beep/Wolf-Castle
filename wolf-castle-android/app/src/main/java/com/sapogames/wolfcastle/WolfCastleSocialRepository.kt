@@ -69,7 +69,8 @@ private data class RoomIdParams(@SerialName("p_room_id") val roomId: String)
 data class GameSessionState(
     val id: String,
     val phase: String,
-    @SerialName("round_no") val roundNo: Int = 1
+    @SerialName("round_no") val roundNo: Int = 1,
+    @SerialName("phase_ends_at") val phaseEndsAt: String? = null
 )
 
 @Serializable
@@ -161,6 +162,11 @@ class WolfCastleSocialRepository {
     suspend fun startGame(roomId: String): String {
         requireSignedIn()
         return client.postgrest.rpc("start_game", RoomIdParams(roomId)).decodeAs<String>()
+    }
+
+    suspend fun advancePhase(sessionId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("advance_phase", SessionIdParams(sessionId))
     }
 
     suspend fun loadGameSession(sessionId: String): GameSessionState {
