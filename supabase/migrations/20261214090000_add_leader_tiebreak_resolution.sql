@@ -64,11 +64,6 @@ begin
     raise exception 'انتهى وقت حسم التعادل';
   end if;
 
-  if not public._alive(p_sid, auth.uid())
-     or public._rk(p_sid, auth.uid()) <> 'leader' then
-    raise exception 'هذه القدرة للقائد الحي فقط';
-  end if;
-
   select * into pa
   from public.pending_actions
   where id = p_action_id
@@ -82,6 +77,11 @@ begin
 
   if pa.user_id <> auth.uid() then
     raise exception 'هذا الإجراء ليس خاصاً بك';
+  end if;
+
+  if not public._alive(p_sid, auth.uid())
+     or public._rk(p_sid, auth.uid()) <> 'leader' then
+    raise exception 'هذه القدرة للقائد الحي فقط';
   end if;
 
   if p_target is null
