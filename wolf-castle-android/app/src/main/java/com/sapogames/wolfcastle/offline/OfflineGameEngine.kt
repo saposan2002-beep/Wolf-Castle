@@ -118,10 +118,10 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val protected = state.protectedPlayerId
         val victim = wolfTarget?.takeIf { it != protected }
         val players = state.players.map { if (it.id == victim) it.copy(isAlive = false) else it }
-        val winner = determineWinner(players)
+        val hunter = victim?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
+        val winner = if (hunter != null) null else determineWinner(players)
         val log = if (victim == null) state.log + "لم يخرج أحد خلال الليل."
             else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
-        val hunter = victim?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
         return state.copy(players = players,
             phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
             nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null,
@@ -168,10 +168,10 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .firstOrNull()?.key
         val players = state.players.map { if (it.id == eliminated) it.copy(isAlive = false) else it }
-        val winner = determineWinner(players)
+        val hunter = eliminated?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
+        val winner = if (hunter != null) null else determineWinner(players)
         val log = state.log + (eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
             ?: "انتهى التصويت دون إقصاء.")
-        val hunter = eliminated?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
         return state.copy(players = players, phase = if (winner == null) OfflinePhase.NIGHT else OfflinePhase.FINISHED,
             day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(),
             pendingHunterId = hunter, winner = winner, log = log)
