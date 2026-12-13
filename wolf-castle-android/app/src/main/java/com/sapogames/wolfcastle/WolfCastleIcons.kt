@@ -25,11 +25,11 @@ fun WolfCastleIcon(icon: WolfIcon, modifier: Modifier = Modifier) {
         fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Color = silver, width: Float = 5f) {
             drawLine(color, point(x1, y1), point(x2, y2), strokeWidth = width * scale, cap = StrokeCap.Round)
         }
-        fun shape(points: List<Pair<Float, Float>>, color: Color = gold, width: Float = 5f, close: Boolean = false) {
+        fun shape(points: List<Pair<Float, Float>>, color: Color = gold, width: Float = 5f, closePath: Boolean = false) {
             val path = Path().apply {
                 moveTo(points.first().first * scale, points.first().second * scale)
                 points.drop(1).forEach { lineTo(it.first * scale, it.second * scale) }
-                if (close) close()
+                if (closePath) this.close()
             }
             drawPath(path, color, style = Stroke(width = width * scale, cap = StrokeCap.Round))
         }
