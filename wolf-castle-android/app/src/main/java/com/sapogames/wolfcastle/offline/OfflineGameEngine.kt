@@ -140,7 +140,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val log = if (victim == null) state.log + "لم يخرج أحد خلال الليل."
             else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
         return state.copy(players = players,
-            phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
+            phase = if (winner != null || players.none { it.isAlive }) OfflinePhase.FINISHED else OfflinePhase.DAY,
             nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null, protectedPlayerIds = emptySet(), humanNightActionUsed = false,
             votes = emptyMap(), pendingHunterId = hunter, winner = winner, log = log)
     }
@@ -190,7 +190,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val winner = if (hunter != null) null else determineWinner(players)
         val log = state.log + (eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
             ?: if (leaders.size > 1) "تعادل التصويت؛ لم يتم إقصاء أحد." else "انتهى التصويت دون إقصاء.")
-        return state.copy(players = players, phase = if (winner == null) OfflinePhase.NIGHT else OfflinePhase.FINISHED,
+        return state.copy(players = players, phase = if (winner != null || players.none { it.isAlive }) OfflinePhase.FINISHED else OfflinePhase.NIGHT,
             day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(),
             pendingHunterId = hunter, winner = winner, log = log)
     }
@@ -205,7 +205,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val winner = determineWinner(players)
         val log = state.log + "${target.name} خرج بطلقة الصياد."
         return state.copy(players = players, pendingHunterId = null,
-            phase = if (winner != null) OfflinePhase.FINISHED else state.phase,
+            phase = if (winner != null || players.none { it.isAlive }) OfflinePhase.FINISHED else state.phase,
             winner = winner, log = log)
     }
 
@@ -216,6 +216,8 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val village = alive.count { it.role.faction == OfflineFaction.VILLAGE }
 
         return when {
+            // No surviving players is a draw, not a village victory.
+            alive.isEmpty() -> null
             // The white wolf is an independent survivor, not a member of the wolf team.
             alive.size == 1 && whiteWolves == 1 -> OfflineFaction.NEUTRAL
             // The village cannot win while an independent white wolf is still alive.
