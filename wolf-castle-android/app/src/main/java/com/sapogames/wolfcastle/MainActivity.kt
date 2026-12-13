@@ -197,7 +197,17 @@ private fun WolfCastleAuth(
                                         val repository = WolfCastleAuthRepository()
                                         when (page) {
                                             AuthPage.LOGIN -> onAuthenticated(repository.signIn(email, password))
-                                            AuthPage.REGISTER -> onAuthenticated(repository.signUp(name, email, password))
+                                            AuthPage.REGISTER -> {
+                                                val profile = repository.signUp(name, email, password)
+                                                if (profile == null) {
+                                                    page = AuthPage.LOGIN
+                                                    password = ""
+                                                    confirmPassword = ""
+                                                    notice = "تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك الإلكتروني، ثم سجّل الدخول."
+                                                } else {
+                                                    onAuthenticated(profile)
+                                                }
+                                            }
                                             AuthPage.RECOVERY -> {
                                                 repository.sendPasswordRecovery(email)
                                                 notice = "إذا كان البريد مسجلاً، فستصلك رسالة استعادة كلمة المرور."
@@ -309,13 +319,53 @@ private fun WolfCastleHome(
             }
         }
         NavigationBar(containerColor = Color(0xFF172630), contentColor = TextPrimary) {
-            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { Icon(Icons.Outlined.Home, contentDescription = "الرئيسية") }, label = { Text("الرئيسية", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { Icon(Icons.Outlined.MeetingRoom, contentDescription = "الغرف") }, label = { Text("الغرف", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { Icon(Icons.Outlined.Groups, contentDescription = "الأصدقاء") }, label = { Text("الأصدقاء", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { Icon(Icons.Outlined.AccountCircle, contentDescription = "ملفي") }, label = { Text("ملفي", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { WolfCastleIcon(WolfIcon.MOON, Modifier.size(23.dp)) }, label = { Text("الرئيسية", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { WolfCastleIcon(WolfIcon.CASTLE, Modifier.size(23.dp)) }, label = { Text("الغرف", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { WolfCastleIcon(WolfIcon.WOLVES, Modifier.size(23.dp)) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { WolfCastleIcon(WolfIcon.SHIELD, Modifier.size(23.dp)) }, label = { Text("ملفي", fontSize = 10.sp) })
         }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
             Text(if (profile == null) "العودة إلى شاشة الدخول التجريبية" else "تسجيل الخروج", color = TextSecondary, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun WolfCastleIconShowcase() {
+    val entries = listOf(
+        WolfIcon.CASTLE to "القلعة",
+        WolfIcon.WOLVES to "الذئاب",
+        WolfIcon.MOON to "القمر",
+        WolfIcon.FOREST to "الغابة",
+        WolfIcon.SHIELD to "الحماية",
+        WolfIcon.SWORDS to "المواجهة"
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Surface800,
+        border = BorderStroke(1.dp, Border)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("رموز عالم القلعة", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("حزمة أيقونات موحّدة مستوحاة من القلاع والذئاب والغابة الليلية", color = TextSecondary, fontSize = 11.sp)
+            Spacer(Modifier.height(14.dp))
+            entries.chunked(3).forEach { rowEntries ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    rowEntries.forEach { (icon, label) ->
+                        Column(
+                            Modifier.weight(1f).background(Color(0xFF21323D), RoundedCornerShape(14.dp)).padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            WolfCastleIcon(icon, Modifier.size(42.dp))
+                            Spacer(Modifier.height(7.dp))
+                            Text(label, color = TextSecondary, fontSize = 10.sp)
+                        }
+                    }
+                    repeat(3 - rowEntries.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(9.dp))
+            }
         }
     }
 }
@@ -325,29 +375,7 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
     Text("مرحباً بك في عالم الذئاب", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     Text("اختر طريقك في هذه الليلة.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(14.dp))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = Surface800,
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Box(Modifier.fillMaxWidth().height(220.dp)) {
-            Image(
-                painter = painterResource(id = R.drawable.wolf_castle_home_art),
-                contentDescription = "قرية قلعة الذئب تحت ضوء القمر",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22131E26), Color(0xEE131E26)))))
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("قلعة الذئب", color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("هل ستكشف الذئاب أم تختبئ بينها؟", color = TextPrimary, fontSize = 12.sp)
-            }
-        }
-    }
+    WolfCastleIconShowcase()
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
