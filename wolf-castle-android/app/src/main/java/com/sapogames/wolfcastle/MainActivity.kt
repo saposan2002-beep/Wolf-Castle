@@ -1032,6 +1032,8 @@ private fun GameSessionScreen(
     var notice by remember(sessionId) { mutableStateOf("جارٍ تحميل حالة المباراة...") }
     var voteBusy by remember(sessionId) { mutableStateOf(false) }
     var votedTarget by remember(sessionId) { mutableStateOf<String?>(null) }
+    var nightBusy by remember(sessionId) { mutableStateOf(false) }
+    var nightTarget by remember(sessionId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sessionId) {
         while (true) {
@@ -1054,6 +1056,7 @@ private fun GameSessionScreen(
     val phase = game?.phase ?: "loading"
     LaunchedEffect(phase) {
         if (phase != "vote") votedTarget = null
+        if (phase != "night") nightTarget = null
     }
     val phaseLabel = when (phase) {
         "day" -> "النهار — المناقشة"
@@ -1172,12 +1175,51 @@ private fun GameSessionScreen(
                                 }
                             ) { Text(if (votedTarget == player.userId) "صوتك" else if (votedTarget != null) "تغيير الصوت" else "صوّت", color = Color(0xFFE7D6B8), fontSize = 11.sp) }
                         }
+                        val nightActionLabel = when (myRole) {
+                            "werewolf" -> "هاجم"
+                            "seer" -> "اكشف"
+                            "doctor" -> "عالج"
+                            "bodyguard" -> "احمِ"
+                            "priest" -> "بارك"
+                            "serial_killer" -> "اقتل"
+                            else -> null
+                        }
+                        if (phase == "night" && nightActionLabel != null && player.alive && !isMe) {
+                            TextButton(
+                                enabled = !nightBusy,
+                                onClick = {
+                                    nightBusy = true
+                                    notice = ""
+                                    scope.launch {
+                                        try {
+                                            repository.submitNightAction(sessionId, player.userId)
+                                            nightTarget = player.userId
+                                            notice = "تم إرسال الإجراء الليلي."
+                                        } catch (e: Exception) {
+                                            notice = userFacingError(e)
+                                        } finally {
+                                            nightBusy = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    if (nightTarget == player.userId) "تم الاختيار" else nightActionLabel,
+                                    color = Color(0xFFE7D6B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                     }
                     if (player != roster.lastOrNull()) Divider(color = Border.copy(alpha = .45f))
                 }
                 if (phase == "vote" && votedTarget != null) {
                     Spacer(Modifier.height(8.dp))
                     Text("تم تسجيل اختيارك. يمكنك تغييره قبل انتهاء التصويت.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
+                }
+                if (phase == "night" && nightTarget != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("تم إرسال إجراء الليل. قد تتمكن من تغييره قبل انتهاء المرحلة.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
                 }
                 if (roster.isEmpty()) {
                     Text("لم تصل قائمة اللاعبين بعد.", color = TextSecondary, fontSize = 11.sp)
