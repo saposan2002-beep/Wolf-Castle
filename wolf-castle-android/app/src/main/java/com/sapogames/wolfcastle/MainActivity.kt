@@ -319,9 +319,9 @@ private fun WolfCastleHome(
             }
         }
         NavigationBar(containerColor = Color(0xFF172630), contentColor = TextPrimary) {
-            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { WolfCastleIcon(WolfIcon.MOON, Modifier.size(23.dp)) }, label = { Text("الرئيسية", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { WolfCastleIcon(WolfIcon.HOME, Modifier.size(23.dp)) }, label = { Text("الرئيسية", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { WolfCastleIcon(WolfIcon.CASTLE, Modifier.size(23.dp)) }, label = { Text("الغرف", fontSize = 10.sp) })
-            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { WolfCastleIcon(WolfIcon.WOLVES, Modifier.size(23.dp)) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { WolfCastleIcon(WolfIcon.FRIENDS, Modifier.size(23.dp)) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { WolfCastleIcon(WolfIcon.SHIELD, Modifier.size(23.dp)) }, label = { Text("ملفي", fontSize = 10.sp) })
         }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
@@ -333,12 +333,20 @@ private fun WolfCastleHome(
 @Composable
 private fun WolfCastleIconShowcase() {
     val entries = listOf(
+        WolfIcon.HOME to "الرئيسية",
         WolfIcon.CASTLE to "القلعة",
         WolfIcon.WOLVES to "الذئاب",
         WolfIcon.MOON to "القمر",
         WolfIcon.FOREST to "الغابة",
-        WolfIcon.SHIELD to "الحماية",
-        WolfIcon.SWORDS to "المواجهة"
+        WolfIcon.ROLES to "الأدوار",
+        WolfIcon.STORE to "المتجر",
+        WolfIcon.PROFILE to "الملف",
+        WolfIcon.FRIENDS to "الأصدقاء",
+        WolfIcon.TROPHY to "الإنجازات",
+        WolfIcon.SETTINGS to "الإعدادات",
+        WolfIcon.MIC to "الصوت",
+        WolfIcon.CHAT to "الدردشة",
+        WolfIcon.COIN to "العملات"
     )
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -350,7 +358,7 @@ private fun WolfCastleIconShowcase() {
             Text("رموز عالم القلعة", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("حزمة أيقونات موحّدة مستوحاة من القلاع والذئاب والغابة الليلية", color = TextSecondary, fontSize = 11.sp)
             Spacer(Modifier.height(14.dp))
-            entries.chunked(3).forEach { rowEntries ->
+            entries.chunked(4).forEach { rowEntries ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowEntries.forEach { (icon, label) ->
                         Column(
@@ -362,7 +370,7 @@ private fun WolfCastleIconShowcase() {
                             Text(label, color = TextSecondary, fontSize = 10.sp)
                         }
                     }
-                    repeat(3 - rowEntries.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(4 - rowEntries.size) { Spacer(Modifier.weight(1f)) }
                 }
                 Spacer(Modifier.height(9.dp))
             }
