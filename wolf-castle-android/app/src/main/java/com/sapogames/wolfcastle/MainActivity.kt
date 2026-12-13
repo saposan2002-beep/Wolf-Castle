@@ -277,7 +277,7 @@ private fun WolfCastleHome(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text("WOLF CASTLE", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text("قلعة الذئب", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                     Text(profile?.let { "مرحباً " + it.displayName } ?: "مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
                 }
                 Surface(shape = RoundedCornerShape(16.dp), color = Violet.copy(alpha = .18f), border = BorderStroke(1.dp, Violet.copy(alpha = .45f))) {
@@ -402,6 +402,11 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     val scope = rememberCoroutineScope()
     var rooms by remember { mutableStateOf<List<PublicRoom>>(emptyList()) }
     var roomName by remember { mutableStateOf("") }
+    var createLocked by remember { mutableStateOf(false) }
+    var createPassword by remember { mutableStateOf("") }
+    var passwordRoom by remember { mutableStateOf<PublicRoom?>(null) }
+    var joinPassword by remember { mutableStateOf("") }
+    var activeRoom by remember { mutableStateOf<PublicRoom?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -410,24 +415,78 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         loading = true
         try {
             rooms = repository.listPublicRooms()
-            notice = if (rooms.isEmpty()) "لا توجد غرف عامة متاحة حالياً." else ""
+            notice = if (rooms.isEmpty()) "لا توجد غرف عامة مفتوحة حالياً." else ""
         } catch (e: Exception) {
-            notice = e.message?.take(180) ?: "تعذر تحميل الغرف."
+            notice = userFacingError(e)
+        } finally { loading = false }
+    }
+
+    suspend fun join(room: PublicRoom, password: String? = null) {
+        loading = true
+        try {
+            repository.joinRoom(room.id, password)
+            activeRoom = room
+            passwordRoom = null
+            joinPassword = ""
+            notice = ""
+        } catch (e: Exception) {
+            notice = userFacingError(e)
         } finally { loading = false }
     }
 
     LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
     Text("الغرف", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    Text("أنشئ غرفة أو انضم إلى لاعبين آخرين.", color = TextSecondary, fontSize = 12.sp)
+    Text("الغرف العامة التي تسمح للاعبين بالانضمام.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(16.dp))
     if (!isAuthenticated) {
         EmptyState("استكشف الغرف بعد تسجيل الدخول", "سجّل الدخول لإنشاء غرفة أو استعراض الغرف العامة.")
         return
     }
-    Button(onClick = { roomName = ""; showCreate = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-        Text("＋  إنشاء غرفة جديدة")
+
+    if (activeRoom != null) {
+        val room = activeRoom!!
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = Surface800,
+            border = BorderStroke(1.dp, Border)
+        ) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.MeetingRoom, contentDescription = "الغرفة", tint = Color(0xFFDCE7EB), modifier = Modifier.size(42.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(room.name, color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(if (room.hostName == "أنت") "أنت مضيف هذه الغرفة" else "المضيف: ${room.hostName}", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("تم دخولك إلى الغرفة بنجاح", color = Color(0xFFDCE7EB), fontWeight = FontWeight.SemiBold)
+                Text("معرّف الغرفة: ${room.id}", color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
+                Text("${room.memberCount} / ${room.maxPlayers} لاعب", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(18.dp))
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                repository.leaveRoom(room.id)
+                                activeRoom = null
+                                refresh()
+                            } catch (e: Exception) { notice = userFacingError(e) }
+                            finally { loading = false }
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("مغادرة الغرفة", color = TextPrimary) }
+            }
+        }
+        return
     }
-    OutlinedButton(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth()) {
+
+    Button(
+        onClick = { roomName = ""; createLocked = false; createPassword = ""; showCreate = true },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(containerColor = Violet)
+    ) { Text("＋  إنشاء غرفة جديدة") }
+    OutlinedButton(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
         if (loading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
         else Text("تحديث قائمة الغرف", color = TextPrimary)
     }
@@ -435,54 +494,146 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         Spacer(Modifier.height(10.dp))
         Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
+    Spacer(Modifier.height(10.dp))
+    Text("الغرف العامة المتاحة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     rooms.forEach { room ->
-        Surface(Modifier.fillMaxWidth().padding(top = 9.dp), shape = RoundedCornerShape(16.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+        Surface(
+            Modifier.fillMaxWidth().padding(top = 9.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Surface800,
+            border = BorderStroke(1.dp, Border)
+        ) {
             Column(Modifier.padding(14.dp)) {
-                Text(room.name, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(room.name, color = TextPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (room.isLocked) Icon(Icons.Outlined.Lock, contentDescription = "محمية بكلمة مرور", tint = Color(0xFFDCE7EB))
+                }
                 Text("المضيف: " + room.hostName, color = TextSecondary, fontSize = 10.sp)
                 Text(room.memberCount.toString() + " / " + room.maxPlayers + " لاعب", color = TextSecondary, fontSize = 10.sp)
                 if (room.status == "waiting") {
-                    Button(onClick = {
-                        scope.launch {
-                            try {
-                                repository.joinRoom(room.id)
-                                notice = "تم الانضمام إلى غرفة " + room.name
-                                refresh()
-                            } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر الانضمام." }
-                        }
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                        Text("انضم إلى الغرفة")
-                    }
+                    Button(
+                        onClick = {
+                            if (room.isLocked) {
+                                passwordRoom = room
+                                joinPassword = ""
+                            } else {
+                                scope.launch { join(room) }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                        enabled = !loading && room.memberCount < room.maxPlayers
+                    ) { Text(if (room.isLocked) "إدخال كلمة المرور والانضمام" else "انضم إلى الغرفة") }
                 }
             }
         }
     }
+
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
-            title = { Text("إنشاء غرفة") },
+            title = { Text("إنشاء غرفة جديدة") },
             text = {
-                OutlinedTextField(
-                    value = roomName,
-                    onValueChange = { roomName = it.take(40) },
-                    label = { Text("اسم الغرفة") },
-                    singleLine = true
-                )
+                Column {
+                    OutlinedTextField(
+                        value = roomName,
+                        onValueChange = { roomName = it.take(40) },
+                        label = { Text("اسم الغرفة") },
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = createLocked, onCheckedChange = { createLocked = it })
+                        Text("قفل الغرفة بكلمة مرور", color = TextPrimary)
+                    }
+                    if (createLocked) {
+                        OutlinedTextField(
+                            value = createPassword,
+                            onValueChange = { createPassword = it.take(64) },
+                            label = { Text("كلمة مرور الغرفة") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                        Text("لن يتمكن اللاعبون من الدخول دون كلمة المرور.", color = TextSecondary, fontSize = 10.sp)
+                    }
+                }
             },
             confirmButton = {
-                TextButton(enabled = roomName.trim().length in 2..40, onClick = {
-                    showCreate = false
-                    scope.launch {
-                        try {
-                            repository.createRoom(roomName)
-                            notice = "تم إنشاء الغرفة بنجاح."
-                            refresh()
-                        } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر إنشاء الغرفة." }
+                TextButton(
+                    enabled = roomName.trim().length in 2..40 && (!createLocked || createPassword.length in 4..64),
+                    onClick = {
+                        showCreate = false
+                        scope.launch {
+                            loading = true
+                            try {
+                                val id = repository.createRoom(
+                                    roomName,
+                                    password = if (createLocked) createPassword else null
+                                )
+                                // create_room_with_options already inserts the host into room_members.
+                                activeRoom = PublicRoom(id, roomName.trim(), "أنت", 1, 12, "waiting", createLocked)
+                                notice = ""
+                            } catch (e: Exception) { notice = userFacingError(e) }
+                            finally { loading = false }
+                        }
                     }
-                }) { Text("إنشاء") }
+                ) { Text("إنشاء ودخول الغرفة") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("إلغاء") } }
         )
+    }
+
+    if (passwordRoom != null) {
+        AlertDialog(
+            onDismissRequest = { passwordRoom = null; joinPassword = "" },
+            title = { Text("الغرفة محمية") },
+            text = {
+                OutlinedTextField(
+                    value = joinPassword,
+                    onValueChange = { joinPassword = it.take(64) },
+                    label = { Text("كلمة مرور الغرفة") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = joinPassword.isNotBlank() && !loading,
+                    onClick = {
+                        val room = passwordRoom ?: return@TextButton
+                        scope.launch { join(room, joinPassword) }
+                    }
+                ) { Text("انضمام") }
+            },
+            dismissButton = { TextButton(onClick = { passwordRoom = null; joinPassword = "" }) { Text("إلغاء") } }
+        )
+    }
+}
+
+private fun userFacingError(error: Throwable): String {
+    val raw = error.message.orEmpty()
+    return when {
+        raw.contains("لم يتم العثور على هذا المعرّف") ->
+            "لم نعثر على هذا المعرّف. تأكد من نسخه كما يظهر في ملف اللاعب (WC-XXXXXXXX)."
+        raw.contains("كلمة مرور الغرفة غير صحيحة") ->
+            "كلمة مرور الغرفة غير صحيحة. تحقق منها وحاول مجدداً."
+        raw.contains("الغرفة غير متاحة") ->
+            "هذه الغرفة لم تعد متاحة أو بدأت المباراة بالفعل."
+        raw.contains("الغرفة مكتملة") ->
+            "اكتمل عدد لاعبي هذه الغرفة."
+        raw.contains("هذه الغرفة خاصة") ->
+            "هذه الغرفة خاصة وتحتاج إلى دعوة من المضيف."
+        else -> {
+            val safe = raw.substringBefore("\\nURL:")
+                .substringBefore("\\nHeaders:")
+                .substringBefore("URL:")
+                .substringBefore("Headers:")
+                .replace(Regex("Bearer\\s+[^\\s]+", RegexOption.IGNORE_CASE), "[محجوب]")
+                .take(180)
+            safe.ifBlank { "تعذر إكمال العملية. تحقق من الاتصال وحاول مجدداً." }
+        }
     }
 }
 
@@ -504,7 +655,7 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
             requests = repository.loadIncomingFriendRequests()
             senders = repository.findPlayersByIds(requests.map { it.senderId }).associateBy { it.id }
             notice = ""
-        } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر تحميل بيانات الأصدقاء." }
+        } catch (e: Exception) { notice = userFacingError(e) }
         finally { loading = false }
     }
 
@@ -531,7 +682,7 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
                 playerId = ""
                 notice = "تم إرسال طلب الصداقة."
                 refresh()
-            } catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر إرسال الطلب." }
+            } catch (e: Exception) { notice = userFacingError(e) }
         }
     }, enabled = playerId.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
         Text("إرسال طلب صداقة")
@@ -557,13 +708,13 @@ private fun FriendsScreen(isAuthenticated: Boolean) {
                         Button(onClick = {
                             scope.launch {
                                 try { repository.respondToFriendRequest(request.id, true); refresh(); notice = "تم قبول طلب الصداقة." }
-                                catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر قبول الطلب." }
+                                catch (e: Exception) { notice = userFacingError(e) }
                             }
                         }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("قبول") }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 try { repository.respondToFriendRequest(request.id, false); refresh(); notice = "تم رفض طلب الصداقة." }
-                                catch (e: Exception) { notice = e.message?.take(180) ?: "تعذر رفض الطلب." }
+                                catch (e: Exception) { notice = userFacingError(e) }
                             }
                         }, modifier = Modifier.weight(1f)) { Text("رفض", color = TextPrimary) }
                     }
