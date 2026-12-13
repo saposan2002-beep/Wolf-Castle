@@ -161,7 +161,9 @@ class OfflineGameEngineTest {
 
         val resolved = engine.resolveNight(state)
 
-        assertTrue("Votes targeting another pack member must be discarded",
+        assertTrue("The forged vote targeting a pack member must be discarded",
+            resolved.livingPlayers.any { it.id == "w2" })
+        assertFalse("The remaining valid vote should eliminate its villager target",
             resolved.livingPlayers.any { it.id == "v1" })
         assertEquals(3, resolved.livingPlayers.size)
         assertEquals(OfflinePhase.DAY, resolved.phase)
