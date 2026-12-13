@@ -50,7 +50,14 @@ private data class CreateRoomParams(
     @SerialName("p_discussion_seconds") val discussionSeconds: Int,
     @SerialName("p_voting_seconds") val votingSeconds: Int,
     @SerialName("p_night_seconds") val nightSeconds: Int,
-    @SerialName("p_tie_rule") val tieRule: String
+    @SerialName("p_tie_rule") val tieRule: String,
+    @SerialName("p_password") val password: String? = null
+)
+
+@Serializable
+private data class JoinRoomParams(
+    @SerialName("p_room_id") val roomId: String,
+    @SerialName("p_password") val password: String? = null
 )
 
 @Serializable
@@ -77,7 +84,7 @@ class WolfCastleSocialRepository {
 
     suspend fun listPublicRooms(): List<PublicRoom> {
         requireSignedIn()
-        return client.postgrest.rpc("list_public_rooms").decodeList<PublicRoom>()
+        return client.postgrest.rpc("list_public_rooms_v2").decodeList<PublicRoom>()
     }
 
     suspend fun createRoom(
@@ -86,7 +93,8 @@ class WolfCastleSocialRepository {
         discussionSeconds: Int = 120,
         votingSeconds: Int = 30,
         nightSeconds: Int = 60,
-        tieRule: String = "revote"
+        tieRule: String = "revote",
+        password: String? = null
     ): String {
         requireSignedIn()
         require(name.trim().length in 2..40) { "اسم الغرفة يجب أن يتراوح بين حرفين و40 حرفاً." }
@@ -96,15 +104,16 @@ class WolfCastleSocialRepository {
         require(nightSeconds in 15..300) { "مدة الليل غير صالحة." }
         require(tieRule in setOf("revote", "none")) { "قاعدة التعادل غير صالحة." }
 
+        require(password == null || password.length in 4..64) { "كلمة مرور الغرفة يجب أن تكون بين 4 و64 حرفاً." }
         return client.postgrest.rpc(
-            "create_room",
-            CreateRoomParams(name.trim(), maxPlayers, discussionSeconds, votingSeconds, nightSeconds, tieRule)
-        ).decodeSingle<String>()
+            "create_room_with_options",
+            CreateRoomParams(name.trim(), maxPlayers, discussionSeconds, votingSeconds, nightSeconds, tieRule, password?.takeIf { it.isNotBlank() })
+        ).decodeAs<String>()
     }
 
-    suspend fun joinRoom(roomId: String) {
+    suspend fun joinRoom(roomId: String, password: String? = null) {
         requireSignedIn()
-        client.postgrest.rpc("join_room", RoomIdParams(roomId))
+        client.postgrest.rpc("join_room_with_password", JoinRoomParams(roomId, password))
     }
 
     suspend fun leaveRoom(roomId: String) {
@@ -115,7 +124,7 @@ class WolfCastleSocialRepository {
     suspend fun sendFriendRequest(playerId: String): String {
         requireSignedIn()
         require(playerId.trim().length in 3..24) { "معرّف اللاعب غير صالح." }
-        return client.postgrest.rpc("send_friend_request", PlayerIdParams(playerId.trim())).decodeSingle<String>()
+        return client.postgrest.rpc("send_friend_request", PlayerIdParams(playerId.trim())).decodeAs<String>()
     }
 
     suspend fun loadIncomingFriendRequests(): List<FriendRequestRow> {
