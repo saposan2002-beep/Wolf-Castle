@@ -1,5 +1,5 @@
 -- Server-authoritative LiveKit permission synchronization.
--- Requires pg_net to be enabled before this migration is applied.
+-- Requires pg_net and pg_cron to be enabled before this migration is applied.
 DO $preflight$
 BEGIN
   IF to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') IS NULL THEN
@@ -7,6 +7,9 @@ BEGIN
   END IF;
   IF to_regclass('vault.decrypted_secrets') IS NULL THEN
     RAISE EXCEPTION 'Supabase Vault must be available before applying this migration';
+  END IF;
+  IF to_regprocedure('cron.schedule(text,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'Enable the Supabase pg_cron extension before applying this migration';
   END IF;
 END
 $preflight$;
@@ -120,6 +123,69 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.enqueue_voice_permission_sync() FROM PUBLIC, anon, authenticated;
+
+
+CREATE OR REPLACE FUNCTION public.dispatch_pending_voice_permission_sync()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  pending_session record;
+  webhook_secret text;
+  queued integer := 0;
+BEGIN
+  SELECT decrypted_secret INTO webhook_secret
+  FROM vault.decrypted_secrets
+  WHERE name = 'wolf_castle_voice_sync_secret'
+  LIMIT 1;
+
+  IF webhook_secret IS NULL THEN
+    RETURN 0;
+  END IF;
+
+  FOR pending_session IN
+    SELECT DISTINCT session_id
+    FROM public.voice_permission_outbox
+    WHERE processed_at IS NULL
+    ORDER BY session_id
+  LOOP
+    BEGIN
+      PERFORM net.http_post(
+        url := 'https://tgyhaphgvyugwqaumggm.supabase.co/functions/v1/voice-permission-sync',
+        body := jsonb_build_object('session_id', pending_session.session_id),
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'x-voice-sync-secret', webhook_secret
+        ),
+        timeout_milliseconds := 2000
+      );
+      queued := queued + 1;
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.voice_permission_outbox
+      SET attempts = attempts + 1,
+          last_error = left(SQLERRM, 1000)
+      WHERE session_id = pending_session.session_id
+        AND processed_at IS NULL;
+    END;
+  END LOOP;
+
+  RETURN queued;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.dispatch_pending_voice_permission_sync() FROM PUBLIC, anon, authenticated;
+
+DO $schedule$
+BEGIN
+  PERFORM cron.schedule(
+    'wolf-castle-voice-permission-retry',
+    '* * * * *',
+    'select public.dispatch_pending_voice_permission_sync();'
+  );
+END
+$schedule$;
 
 DROP TRIGGER IF EXISTS game_sessions_voice_permission_sync ON public.game_sessions;
 CREATE TRIGGER game_sessions_voice_permission_sync
