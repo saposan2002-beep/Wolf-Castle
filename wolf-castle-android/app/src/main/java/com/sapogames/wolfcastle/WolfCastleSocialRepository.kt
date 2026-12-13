@@ -6,6 +6,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class PublicRoom(
@@ -70,6 +71,22 @@ data class GameSessionState(
     val phase: String,
     @SerialName("round_no") val roundNo: Int = 1
 )
+
+@Serializable
+data class SessionPlayerRow(
+    @SerialName("user_id") val userId: String,
+    @SerialName("seat_no") val seatNo: Int,
+    val alive: Boolean
+)
+
+@Serializable
+private data class GameVoteParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_target") val targetId: String
+)
+
+@Serializable
+private data class SessionIdParams(@SerialName("p_sid") val sessionId: String)
 
 @Serializable
 private data class PlayerIdParams(@SerialName("p_player_id") val playerId: String)
@@ -139,6 +156,23 @@ class WolfCastleSocialRepository {
         return client.from("game_sessions").select {
             filter { eq("id", sessionId) }
         }.decodeSingle<GameSessionState>()
+    }
+
+    suspend fun loadSessionPlayers(sessionId: String): List<SessionPlayerRow> {
+        requireSignedIn()
+        return client.from("session_players").select {
+            filter { eq("session_id", sessionId) }
+        }.decodeList<SessionPlayerRow>().sortedBy { it.seatNo }
+    }
+
+    suspend fun loadMyRole(sessionId: String): JsonObject? {
+        requireSignedIn()
+        return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonObject?>()
+    }
+
+    suspend fun castVote(sessionId: String, targetId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("cast_vote", GameVoteParams(sessionId, targetId))
     }
 
     suspend fun sendFriendRequest(playerId: String): String {
