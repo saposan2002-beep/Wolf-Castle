@@ -1,0 +1,2 @@
+[functions.voice-permission-sync]
+verify_jwt = false
