@@ -8,6 +8,7 @@ on:
       - design/foundation-system
     paths:
       - supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
+      - supabase/migrations/20261214090000_add_leader_tiebreak_resolution.sql
       - tests/sql/**
       - .github/workflows/pending-actions-sql.yml
 
