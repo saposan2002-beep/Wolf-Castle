@@ -90,7 +90,6 @@ fun GameDiscussionVoiceControls(
     var lastSyncedPhase by remember(sessionId) { mutableStateOf(phase) }
     var lastSyncedAlive by remember(sessionId) { mutableStateOf(isAlive) }
 
-    val phaseAllowsDiscussion = phase == "day" || phase == "finished"
     val playerCanSpeakInPhase = phase == "finished" || (phase == "day" && isAlive)
 
     fun connectVoice() {
