@@ -1,0 +1,193 @@
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { RoomServiceClient } from 'npm:livekit-server-sdk@2.9.7'
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'content-type, x-voice-sync-secret',
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json' },
+  })
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let mismatch = 0
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return mismatch === 0
+}
+
+function permissionSnapshot(phase: string, players: Array<{ user_id: string; alive: boolean }>) {
+  return JSON.stringify({
+    phase,
+    players: [...players]
+      .sort((a, b) => a.user_id.localeCompare(b.user_id))
+      .map((player) => [player.user_id, player.alive]),
+  })
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const livekitUrl = (Deno.env.get('LIVEKIT_URL') ?? '').trim().replace(/\/+$/, '')
+  const livekitKey = (Deno.env.get('LIVEKIT_API_KEY') ?? '').trim()
+  const livekitSecret = (Deno.env.get('LIVEKIT_API_SECRET') ?? '').trim()
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error('Missing Supabase service configuration')
+    return json({ error: 'server_configuration_missing' }, 500)
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+  try {
+    const suppliedSecret = req.headers.get('x-voice-sync-secret') ?? ''
+    const { data: expectedSecret, error: secretError } =
+      await admin.rpc('voice_permission_sync_secret')
+
+    if (secretError || typeof expectedSecret !== 'string' ||
+        !constantTimeEqual(suppliedSecret, expectedSecret)) {
+      return json({ error: 'unauthorized' }, 401)
+    }
+
+    const payload = await req.json()
+    const sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
+    const requestedOutboxId = Number(payload?.outbox_id)
+    if (!sessionId) return json({ error: 'session_id_required' }, 400)
+
+    const { data: pending, error: pendingError } = await admin
+      .from('voice_permission_outbox')
+      .select('id, attempts')
+      .eq('session_id', sessionId)
+      .is('processed_at', null)
+      .order('id', { ascending: true })
+      .limit(100)
+
+    if (pendingError) throw pendingError
+    if (!pending?.length) return json({ ok: true, processed: 0, already_drained: true })
+
+    if (!livekitUrl || !livekitKey || !livekitSecret) {
+      throw new Error('LiveKit server configuration is missing')
+    }
+
+    const roomService = new RoomServiceClient(
+      livekitUrl.startsWith('http') ? livekitUrl : `https://${livekitUrl}`,
+      livekitKey,
+      livekitSecret,
+    )
+
+    let synchronized = false
+    let finalPhase = ''
+    let finalParticipantCount = 0
+
+    // Re-read after applying permissions. If the phase or alive set changed during
+    // the LiveKit API calls, repeat using the newest database state before acking.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const [{ data: session, error: sessionError }, { data: players, error: playersError }] =
+        await Promise.all([
+          admin.from('game_sessions').select('id, phase').eq('id', sessionId).maybeSingle(),
+          admin.from('session_players').select('user_id, alive').eq('session_id', sessionId),
+        ])
+
+      if (sessionError) throw sessionError
+      if (playersError) throw playersError
+      if (!session || !players) throw new Error('Game session or player state is unavailable')
+
+      const snapshot = permissionSnapshot(session.phase, players)
+      const participants = await roomService.listParticipants(sessionId)
+      const playerById = new Map(players.map((player) => [player.user_id, player]))
+
+      for (const participant of participants) {
+        const player = playerById.get(participant.identity)
+        if (!player) {
+          await roomService.removeParticipant(sessionId, participant.identity)
+          continue
+        }
+
+        const canPublish =
+          session.phase === 'finished' || (session.phase === 'day' && player.alive)
+
+        await roomService.updateParticipant(
+          sessionId,
+          participant.identity,
+          undefined,
+          { canPublish, canSubscribe: true, canPublishData: false } as any,
+        )
+      }
+
+      const [{ data: latestSession, error: latestSessionError }, { data: latestPlayers, error: latestPlayersError }] =
+        await Promise.all([
+          admin.from('game_sessions').select('id, phase').eq('id', sessionId).maybeSingle(),
+          admin.from('session_players').select('user_id, alive').eq('session_id', sessionId),
+        ])
+
+      if (latestSessionError) throw latestSessionError
+      if (latestPlayersError) throw latestPlayersError
+      if (!latestSession || !latestPlayers) throw new Error('Game session disappeared during voice sync')
+
+      if (snapshot === permissionSnapshot(latestSession.phase, latestPlayers)) {
+        synchronized = true
+        finalPhase = latestSession.phase
+        finalParticipantCount = participants.length
+        break
+      }
+    }
+
+    if (!synchronized) {
+      throw new Error('Game state changed repeatedly during LiveKit permission sync; retry required')
+    }
+
+    const ids = pending.map((event) => event.id)
+    const { error: ackError } = await admin
+      .from('voice_permission_outbox')
+      .update({ processed_at: new Date().toISOString(), last_error: null })
+      .in('id', ids)
+
+    if (ackError) throw ackError
+
+    return json({
+      ok: true,
+      processed: ids.length,
+      requested_outbox_id: Number.isFinite(requestedOutboxId) ? requestedOutboxId : null,
+      phase: finalPhase,
+      participants: finalParticipantCount,
+    })
+  } catch (error) {
+    const message = String((error as Error)?.message ?? error)
+    console.error('voice-permission-sync failed:', message)
+
+    try {
+      const payload = await req.clone().json()
+      const sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
+      if (sessionId) {
+        const { data: pending } = await admin
+          .from('voice_permission_outbox')
+          .select('id, attempts')
+          .eq('session_id', sessionId)
+          .is('processed_at', null)
+          .limit(100)
+
+        if (pending?.length) {
+          await admin
+            .from('voice_permission_outbox')
+            .update({
+              attempts: 1,
+              last_error: message.slice(0, 1000),
+            })
+            .in('id', pending.map((event) => event.id))
+        }
+      }
+    } catch {
+      // Preserve the original error response; failed diagnostics must not hide it.
+    }
+
+    return json({ error: 'voice_sync_failed', message }, 500)
+  }
+})
