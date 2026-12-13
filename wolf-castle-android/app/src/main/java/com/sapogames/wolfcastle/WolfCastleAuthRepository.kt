@@ -8,6 +8,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class PlayerProfile(
@@ -62,9 +64,36 @@ class WolfCastleAuthRepository {
     suspend fun loadMyProfile(): PlayerProfile {
         val userId = client.auth.currentUserOrNull()?.id
             ?: error("لا توجد جلسة دخول نشطة حالياً. سجّل الدخول بالبريد وكلمة المرور، وإذا كنت تسجل حساباً جديداً فأكّد بريدك أولاً.")
-        return client.from("profiles").select {
+        val profile = client.from("profiles").select {
             filter { eq("id", userId) }
         }.decodeSingle<PlayerProfile>()
+
+        // Google identities normally provide full_name/name rather than display_name.
+        // The auth trigger creates the profile first; fill its display name from trusted
+        // provider metadata if the trigger had to use the generic fallback.
+        if (profile.displayName == "لاعب جديد") {
+            val user = client.auth.currentUserOrNull()
+            val metadata = user?.userMetadata
+            val providerName = listOf("display_name", "full_name", "name")
+                .firstNotNullOfOrNull { key ->
+                    metadata?.get(key)?.jsonPrimitive?.contentOrNull
+                        ?.trim()
+                        ?.takeIf { it.length in 2..24 }
+                }
+            val emailName = user?.email?.substringBefore("@")
+                ?.trim()
+                ?.takeIf { it.length in 2..24 }
+            val displayName = providerName ?: emailName
+            if (displayName != null) {
+                client.from("profiles").update({
+                    set("display_name", displayName)
+                }) {
+                    filter { eq("id", userId) }
+                }
+                return profile.copy(displayName = displayName)
+            }
+        }
+        return profile
     }
 
     suspend fun updateProfile(
