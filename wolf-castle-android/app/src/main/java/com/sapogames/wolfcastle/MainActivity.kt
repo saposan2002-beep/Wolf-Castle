@@ -56,21 +56,42 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WolfCastleApp() {
     var inPreview by remember { mutableStateOf(false) }
-    if (inPreview) {
-        WolfCastleHome(onExit = { inPreview = false })
-    } else {
-        WolfCastleAuth(onPreview = { inPreview = true })
+    var signedInProfile by remember { mutableStateOf<PlayerProfile?>(null) }
+    val scope = rememberCoroutineScope()
+
+    when {
+        signedInProfile != null -> WolfCastleHome(
+            onExit = {
+                scope.launch {
+                    runCatching { WolfCastleAuthRepository().signOut() }
+                    signedInProfile = null
+                    inPreview = false
+                }
+            },
+            profile = signedInProfile,
+            onProfileUpdated = { signedInProfile = it }
+        )
+        inPreview -> WolfCastleHome(onExit = { inPreview = false })
+        else -> WolfCastleAuth(
+            onAuthenticated = { signedInProfile = it },
+            onPreview = { inPreview = true }
+        )
     }
 }
 
 @Composable
-private fun WolfCastleAuth(onPreview: () -> Unit) {
+private fun WolfCastleAuth(
+    onAuthenticated: (PlayerProfile) -> Unit,
+    onPreview: () -> Unit
+) {
     var page by remember { mutableStateOf(AuthPage.LOGIN) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val title = when (page) {
         AuthPage.LOGIN -> "مرحباً بعودتك"
@@ -138,29 +159,58 @@ private fun WolfCastleAuth(onPreview: () -> Unit) {
 
                     Button(
                         onClick = {
-                            notice = when (page) {
-                                AuthPage.LOGIN -> if (email.isBlank() || password.isBlank()) "أدخل البريد الإلكتروني وكلمة المرور" else "واجهة تجريبية: تسجيل الدخول لم يُربط بالخادم بعد"
+                            val validation = when (page) {
+                                AuthPage.LOGIN -> if (email.isBlank() || password.isBlank()) "أدخل البريد الإلكتروني وكلمة المرور" else null
                                 AuthPage.REGISTER -> when {
                                     name.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank() -> "أكمل جميع الحقول"
+                                    name.trim().length !in 2..24 -> "اسم اللاعب يجب أن يكون بين حرفين و24 حرفاً"
                                     password.length < 8 -> "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل"
                                     password != confirmPassword -> "كلمتا المرور غير متطابقتين"
-                                    else -> "واجهة تجريبية: إنشاء الحساب لم يُربط بالخادم بعد"
+                                    else -> null
                                 }
-                                AuthPage.RECOVERY -> if (email.isBlank()) "أدخل بريدك الإلكتروني أولاً" else "واجهة تجريبية: إرسال رابط الاستعادة غير مفعّل بعد"
+                                AuthPage.RECOVERY -> if (email.isBlank()) "أدخل بريدك الإلكتروني أولاً" else null
+                            }
+                            if (validation != null) {
+                                notice = validation
+                            } else {
+                                scope.launch {
+                                    isLoading = true
+                                    notice = ""
+                                    try {
+                                        val repository = WolfCastleAuthRepository()
+                                        when (page) {
+                                            AuthPage.LOGIN -> onAuthenticated(repository.signIn(email, password))
+                                            AuthPage.REGISTER -> onAuthenticated(repository.signUp(name, email, password))
+                                            AuthPage.RECOVERY -> {
+                                                repository.sendPasswordRecovery(email)
+                                                notice = "إذا كان البريد مسجلاً، فستصلك رسالة استعادة كلمة المرور."
+                                            }
+                                        }
+                                    } catch (error: Exception) {
+                                        notice = error.message?.take(220) ?: "تعذر إكمال الطلب. تحقق من اتصال الإنترنت وحاول مجدداً."
+                                    } finally {
+                                        isLoading = false
+                                    }
+                                }
                             }
                         },
+                        enabled = !isLoading,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(15.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Violet)
                     ) {
-                        Text(
-                            when (page) {
-                                AuthPage.LOGIN -> "تسجيل الدخول"
-                                AuthPage.REGISTER -> "إنشاء الحساب"
-                                AuthPage.RECOVERY -> "إرسال رابط الاستعادة"
-                            },
-                            fontSize = 15.sp, fontWeight = FontWeight.Bold
-                        )
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Text(
+                                when (page) {
+                                    AuthPage.LOGIN -> "تسجيل الدخول"
+                                    AuthPage.REGISTER -> "إنشاء الحساب"
+                                    AuthPage.RECOVERY -> "إرسال رابط الاستعادة"
+                                },
+                                fontSize = 15.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     if (notice.isNotEmpty()) {
@@ -196,7 +246,11 @@ private fun WolfCastleAuth(onPreview: () -> Unit) {
 }
 
 @Composable
-private fun WolfCastleHome(onExit: () -> Unit) {
+private fun WolfCastleHome(
+    onExit: () -> Unit,
+    profile: PlayerProfile? = null,
+    onProfileUpdated: (PlayerProfile) -> Unit = {}
+) {
     var tab by remember { mutableStateOf(HomeTab.HOME) }
     var message by remember { mutableStateOf("") }
 
@@ -211,7 +265,7 @@ private fun WolfCastleHome(onExit: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("WOLF CASTLE", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text("مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
+                    Text(profile?.let { "مرحباً " + it.displayName } ?: "مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
                 }
                 Surface(shape = RoundedCornerShape(16.dp), color = Violet.copy(alpha = .18f), border = BorderStroke(1.dp, Violet.copy(alpha = .45f))) {
                     Text("狼", modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = TextPrimary, fontSize = 25.sp)
@@ -232,7 +286,7 @@ private fun WolfCastleHome(onExit: () -> Unit) {
                 HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it })
                 HomeTab.ROOMS -> RoomsPreview(message, { message = it })
                 HomeTab.FRIENDS -> FriendsPreview()
-                HomeTab.PROFILE -> ProfilePreview()
+                HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
             }
         }
         NavigationBar(containerColor = Color(0xFF10182A), contentColor = TextPrimary) {
@@ -369,8 +423,12 @@ private fun FriendsPreview() {
 }
 
 @Composable
-private fun ProfilePreview() {
-    var playerName by remember { mutableStateOf("لاعب جديد") }
+private fun ProfilePreview(
+    initialProfile: PlayerProfile?,
+    onProfileUpdated: (PlayerProfile) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var playerName by remember(initialProfile?.id, initialProfile?.displayName) { mutableStateOf(initialProfile?.displayName ?: "لاعب جديد") }
     var bio by remember { mutableStateOf("أهلاً بك في عالمي!") }
     var selectedFrame by remember { mutableStateOf("هالة بنفسجية") }
     var selectedCover by remember { mutableStateOf("قلعة الليل") }
@@ -402,7 +460,7 @@ private fun ProfilePreview() {
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("معرّف اللاعب: يُنشأ عند التسجيل", color = TextSecondary, fontSize = 10.sp)
+                    Text("معرّف اللاعب: " + (initialProfile?.playerId ?: "معاينة"), color = TextSecondary, fontSize = 10.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("「$selectedTitle」", color = Color(0xFFC3B3FF), fontSize = 11.sp)
                 }
@@ -453,10 +511,25 @@ private fun ProfilePreview() {
     ProfileChoiceSection("اللقب", listOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال"), selectedTitle) { selectedTitle = it; status = "تم اختيار اللقب للمعاينة." }
     Spacer(Modifier.height(14.dp))
     Button(
-        onClick = { status = "تم حفظ التغييرات في هذه المعاينة فقط؛ الحفظ الدائم يحتاج ربط Supabase." },
+        onClick = {
+            if (initialProfile == null) {
+                status = "هذه معاينة فقط. سجّل الدخول لحفظ الملف الشخصي."
+            } else {
+                scope.launch {
+                    status = "جارٍ حفظ اسم اللاعب..."
+                    try {
+                        val updated = WolfCastleAuthRepository().updateDisplayName(playerName)
+                        onProfileUpdated(updated)
+                        status = "تم حفظ اسم اللاعب في حسابك."
+                    } catch (error: Exception) {
+                        status = error.message?.take(180) ?: "تعذر حفظ الملف الشخصي."
+                    }
+                }
+            }
+        },
         modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet),
         shape = RoundedCornerShape(14.dp)
-    ) { Text("حفظ التخصيص") }
+    ) { Text("حفظ اسم اللاعب") }
     if (status.isNotBlank()) {
         Spacer(Modifier.height(9.dp))
         Text(status, color = Color(0xFFFFD38A), fontSize = 11.sp)
