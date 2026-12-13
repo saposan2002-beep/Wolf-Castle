@@ -191,7 +191,7 @@ begin
     where session_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and not resolved) then
     raise exception 'immediate avenger retaliation must not create a pending action';
   end if;
-end $;
+end $death_test$;
 
 reset role;
 select 'pending action SQL tests passed' as result;
