@@ -9,5 +9,5 @@ dependencyResolutionManagement {
         maven { url = uri("https://jitpack.io") }
     }
 }
-rootProject.name = "WolvesvilleVoiceClient"
+rootProject.name = "WolfCastle"
 include(":app")
