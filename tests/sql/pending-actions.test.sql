@@ -402,5 +402,29 @@ begin
 end
 $owner_start_success$;
 
+
+
+-- Random-mode start uses the production secure random helper and keeps all role counts within seats.
+do $random_owner_start$
+declare sid uuid; n integer; w integer; s integer; v integer; room_state text;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','71717171-7171-4717-8717-717171717171',true);
+  sid:=public.start_game('70707070-7070-4707-8707-707070707070');
+  if sid is null then raise exception 'random-mode room owner should start the match'; end if;
+  execute 'reset role';
+
+  select count(*) into n from public.session_players where session_id=sid;
+  select count(*) into w from public.private_player_roles where session_id=sid and role_key='werewolf';
+  select count(*) into s from public.private_player_roles where session_id=sid and role_key='seer';
+  select count(*) into v from public.private_player_roles where session_id=sid and role_key='villager';
+  select status into room_state from public.rooms where id='70707070-7070-4707-8707-707070707070';
+  if n<>6 or w<1 or w>2 or s<0 or s>1 or v<>(6-w-s) or room_state<>'playing' then
+    raise exception 'random start should fit 6 seats with 1-2 wolves and 0-1 seer; got seats %, wolves %, seer %, villagers %, status %',
+      n,w,s,v,room_state;
+  end if;
+end
+$random_owner_start$;
+
 reset role;
 select 'pending action SQL tests passed' as result;
