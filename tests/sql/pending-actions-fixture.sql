@@ -756,3 +756,38 @@ insert into public.pending_actions(id,session_id,user_id,kind,candidates,round_n
 select setval(pg_get_serial_sequence('public.pending_actions','id'),
               greatest((select max(id) from public.pending_actions),1),true);
 
+-- Natural production death chain: wolves kill a hunter who is linked to an avenger.
+insert into public.rooms(id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
+values('abababab-abab-4aba-8aba-abababababab','playing',90,25,45,'none');
+insert into public.game_sessions(id,room_id,phase,round_no,phase_ends_at)
+values('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',
+       'abababab-abab-4aba-8aba-abababababab','night',1,now()+interval '1 hour');
+
+insert into public.session_players(session_id,user_id,alive) values
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','12121212-1212-4121-8121-121212121212',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','23232323-2323-4232-8232-232323232323',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','34343434-3434-4343-8343-343434343434',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','45454545-4545-4454-8454-454545454545',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','56565656-5656-4565-8565-565656565656',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','67676767-6767-4676-8676-676767676767',true),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','78787878-7878-4787-8787-787878787878',true);
+
+insert into public.private_player_roles(session_id,user_id,role_key) values
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','12121212-1212-4121-8121-121212121212','hunter'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','23232323-2323-4232-8232-232323232323','avenger'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','34343434-3434-4343-8343-343434343434','werewolf'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','45454545-4545-4454-8454-454545454545','villager'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','56565656-5656-4565-8565-565656565656','villager'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','67676767-6767-4676-8676-676767676767','villager'),
+('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd','78787878-7878-4787-8787-787878787878','villager');
+
+insert into public.player_marks(session_id,user_id,kind,by_user,round_no)
+values('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',
+       '12121212-1212-4121-8121-121212121212','lover',
+       '23232323-2323-4232-8232-232323232323',1);
+
+insert into public.night_actions(session_id,round_no,target_id,actor_id,action)
+values('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',1,
+       '12121212-1212-4121-8121-121212121212',
+       '34343434-3434-4343-8343-343434343434','kill');
+
