@@ -39,6 +39,7 @@ import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -86,6 +87,8 @@ fun LobbyVoiceControls(roomId: String) {
                     runCatching { room.disconnect() }
                     throw connectError
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 message = e.message?.take(150) ?: "تعذر الاتصال بالصوت. تحقق من اتصالك بالخادم."
             } finally {
@@ -141,6 +144,8 @@ fun LobbyVoiceControls(roomId: String) {
                             liveRoom?.localParticipant?.setMicrophoneEnabled(next)
                             microphoneEnabled = next
                             message = if (next) "الميكروفون يعمل." else "الميكروفون مكتوم."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
                             message = e.message?.take(120) ?: "تعذر تغيير حالة الميكروفون."
                         }
@@ -158,7 +163,13 @@ fun LobbyVoiceControls(roomId: String) {
             OutlinedButton(
                 onClick = {
                     scope.launch {
-                        runCatching { liveRoom?.disconnect() }
+                        try {
+                            liveRoom?.disconnect()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Clear local state even if the remote disconnect fails.
+                        }
                         liveRoom = null
                         connected = false
                         microphoneEnabled = false
