@@ -37,6 +37,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Run offline game unit tests
+        working-directory: wolf-castle-android
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+
       - name: Build Wolf Castle UI
         working-directory: wolf-castle-android
         run: gradle --no-daemon --stacktrace :app:assembleDebug
