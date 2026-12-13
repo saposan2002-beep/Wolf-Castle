@@ -8,7 +8,7 @@ The app uses the public Supabase project URL and publishable key in `app/build.g
 
 The Android client uses Supabase Auth's Google OAuth flow with PKCE and the app deep link:
 
-`wolfcastle://login`
+`com.sapogames.wolfcastle://login`
 
 Complete the provider setup before testing Google sign-in:
 
@@ -17,7 +17,7 @@ Complete the provider setup before testing Google sign-in:
    `https://tgyhaphgvyugwqaumggm.supabase.co/auth/v1/callback`
 3. In Supabase Dashboard → Authentication → Sign In / Providers → Google, enable Google and enter the Web Client ID and Client Secret.
 4. In Supabase Dashboard → Authentication → URL Configuration → Redirect URLs, add:
-   `wolfcastle://login`
+   `com.sapogames.wolfcastle://login`
 5. Save the provider settings and rebuild/install the Android app.
 
 The Google Client Secret belongs only in Supabase's provider settings. Do not put it in Gradle properties, GitHub source, or the APK.
