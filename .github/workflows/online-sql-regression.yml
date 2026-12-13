@@ -1,6 +1,7 @@
 name: Online SQL regression
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - design/foundation-system
