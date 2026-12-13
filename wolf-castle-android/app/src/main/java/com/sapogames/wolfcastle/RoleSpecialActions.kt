@@ -177,7 +177,7 @@ internal fun RoleSpecialActions(
                 }
                 "medium" -> {
                     Text("اختر نوع السؤال أولاً، ثم اختر لاعباً ميتاً.", color = Color(0xFFD5E0E4))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
                         listOf(
                             "team" to "ما فريقه؟",
                             "is_wolf" to "هل كان مستذئباً؟",
@@ -185,7 +185,8 @@ internal fun RoleSpecialActions(
                         ).forEach { (key, label) ->
                             OutlinedButton(
                                 enabled = !busy,
-                                onClick = { mediumQuestion = key }
+                                onClick = { mediumQuestion = key },
+                                modifier = Modifier.fillMaxWidth()
                             ) { Text(if (mediumQuestion == key) "✓ $label" else label) }
                         }
                     }
