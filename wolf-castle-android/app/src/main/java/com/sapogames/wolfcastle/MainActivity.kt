@@ -506,7 +506,7 @@ private fun ProfilePreview(
         )
     )
     Spacer(Modifier.height(16.dp))
-    ProfileChoiceSection("الصورة الرمزية", listOf("🐺", "🌙", "🦊", "🛡"), avatarEmoji) { avatarEmoji = it; status = "تم تغيير الصورة الرمزية." }
+    ProfileChoiceSection("الصورة الرمزية", listOf("😀", "🐺", "🌙", "🦊", "🛡"), avatarEmoji) { avatarEmoji = it; status = "تم تغيير الصورة الرمزية." }
     Spacer(Modifier.height(13.dp))
     ProfileChoiceSection("إطار الصورة", listOf("هالة بنفسجية", "إطار أزرق"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
     Spacer(Modifier.height(13.dp))
