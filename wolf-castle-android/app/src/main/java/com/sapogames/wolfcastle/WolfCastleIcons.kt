@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 
-enum class WolfIcon { CASTLE, WOLVES, MOON, FOREST, SHIELD, SWORDS }
+enum class WolfIcon { CASTLE, WOLVES, MOON, FOREST, SHIELD, SWORDS, HOME, ROLES, STORE, PROFILE, FRIENDS, TROPHY, SETTINGS, MIC, CHAT, COIN }
 
 @Composable
 fun WolfCastleIcon(icon: WolfIcon, modifier: Modifier = Modifier) {
@@ -68,6 +68,66 @@ fun WolfCastleIcon(icon: WolfIcon, modifier: Modifier = Modifier) {
                 line(12f, 27f, 31f, 10f, silver, 6f); line(69f, 10f, 88f, 27f, gold, 6f)
                 line(16f, 74f, 31f, 89f, silver, 6f); line(69f, 89f, 84f, 74f, gold, 6f)
             }
-        }
+
+            WolfIcon.HOME -> {
+                shape(listOf(12f to 47f, 50f to 14f, 88f to 47f), gold, 7f)
+                shape(listOf(23f to 43f, 23f to 86f, 77f to 86f, 77f to 43f), silver, 5f)
+                shape(listOf(43f to 86f, 43f to 60f, 57f to 60f, 57f to 86f), gold, 4f)
+            }
+            WolfIcon.ROLES -> {
+                shape(listOf(17f to 18f, 59f to 18f, 59f to 78f, 17f to 78f, 17f to 18f), silver, 5f)
+                shape(listOf(41f to 28f, 83f to 28f, 83f to 88f, 41f to 88f), gold, 5f)
+                shape(listOf(62f to 42f, 70f to 54f, 62f to 66f, 54f to 54f, 62f to 42f), silver, 3f)
+            }
+            WolfIcon.STORE -> {
+                shape(listOf(13f to 36f, 22f to 18f, 78f to 18f, 87f to 36f, 87f to 82f, 13f to 82f, 13f to 36f), gold, 5f)
+                line(13f, 39f, 87f, 39f, silver, 5f)
+                shape(listOf(39f to 82f, 39f to 57f, 61f to 57f, 61f to 82f), silver, 4f)
+                line(50f, 57f, 50f, 82f, blue, 3f)
+            }
+            WolfIcon.PROFILE -> {
+                drawCircle(silver, 14f * scale, point(50f, 30f), style = Stroke(width = 5f * scale))
+                shape(listOf(18f to 86f, 22f to 69f, 35f to 57f, 50f to 53f, 65f to 57f, 78f to 69f, 82f to 86f), gold, 6f)
+            }
+            WolfIcon.FRIENDS -> {
+                drawCircle(gold, 10f * scale, point(50f, 29f), style = Stroke(width = 4f * scale))
+                drawCircle(silver, 8f * scale, point(22f, 40f), style = Stroke(width = 4f * scale))
+                drawCircle(silver, 8f * scale, point(78f, 40f), style = Stroke(width = 4f * scale))
+                shape(listOf(31f to 82f, 35f to 65f, 50f to 58f, 65f to 65f, 69f to 82f), gold, 5f)
+                line(7f, 80f, 13f, 64f, silver, 4f); line(13f, 64f, 25f, 59f, silver, 4f)
+                line(93f, 80f, 87f, 64f, silver, 4f); line(87f, 64f, 75f, 59f, silver, 4f)
+            }
+            WolfIcon.TROPHY -> {
+                shape(listOf(31f to 15f, 69f to 15f, 67f to 46f, 60f to 57f, 50f to 62f, 40f to 57f, 33f to 46f, 31f to 15f), gold, 5f)
+                shape(listOf(31f to 24f, 13f to 24f, 13f to 39f, 21f to 50f, 38f to 54f), silver, 4f)
+                shape(listOf(69f to 24f, 87f to 24f, 87f to 39f, 79f to 50f, 62f to 54f), silver, 4f)
+                line(50f, 62f, 50f, 79f, gold, 5f); line(35f, 84f, 65f, 84f, gold, 5f)
+            }
+            WolfIcon.SETTINGS -> {
+                drawCircle(silver, 29f * scale, point(50f, 50f), style = Stroke(width = 7f * scale))
+                drawCircle(gold, 10f * scale, point(50f, 50f), style = Stroke(width = 5f * scale))
+                for (angle in 0..7) {
+                    val radians = Math.toRadians((angle * 45).toDouble())
+                    val x1 = 50f + kotlin.math.cos(radians).toFloat() * 34f
+                    val y1 = 50f + kotlin.math.sin(radians).toFloat() * 34f
+                    val x2 = 50f + kotlin.math.cos(radians).toFloat() * 43f
+                    val y2 = 50f + kotlin.math.sin(radians).toFloat() * 43f
+                    line(x1, y1, x2, y2, gold, 6f)
+                }
+            }
+            WolfIcon.MIC -> {
+                shape(listOf(38f to 17f, 38f to 52f, 42f to 63f, 50f to 68f, 58f to 63f, 62f to 52f, 62f to 17f), silver, 5f, closePath = true)
+                shape(listOf(23f to 47f, 23f to 54f, 31f to 73f, 50f to 82f, 69f to 73f, 77f to 54f, 77f to 47f), gold, 5f)
+                line(50f, 82f, 50f, 92f, silver, 5f); line(37f, 92f, 63f, 92f, silver, 5f)
+            }
+            WolfIcon.CHAT -> {
+                shape(listOf(17f to 18f, 83f to 18f, 83f to 66f, 62f to 66f, 43f to 85f, 43f to 66f, 17f to 66f, 17f to 18f), silver, 5f)
+                line(31f, 38f, 69f, 38f, gold, 5f); line(31f, 51f, 59f, 51f, blue, 5f)
+            }
+            WolfIcon.COIN -> {
+                drawCircle(gold, 35f * scale, point(50f, 50f), style = Stroke(width = 7f * scale))
+                drawCircle(silver, 26f * scale, point(50f, 50f), style = Stroke(width = 3f * scale))
+                shape(listOf(50f to 30f, 56f to 44f, 71f to 45f, 59f to 55f, 63f to 70f, 50f to 62f, 37f to 70f, 41f to 55f, 29f to 45f, 44f to 44f, 50f to 30f), gold, 3f)
+            }        }
     }
 }
