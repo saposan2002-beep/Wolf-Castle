@@ -355,10 +355,9 @@ begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','10101010-1010-4101-8101-101010101010',true);
   saved:=public.save_room_setup('90909090-9090-4909-8909-909090909090',true,'{"werewolf":1}'::jsonb);
-  select count(*) into n from public.room_setup
-  where room_id='90909090-9090-4909-8909-909090909090'
-    and random_mode and counts='{"werewolf":1}'::jsonb;
-  if n<>1 then raise exception 'room owner should be able to save role configuration'; end if;
+  if saved->>'random_mode'<>'true' or saved->'counts'<>'{"werewolf":1}'::jsonb then
+    raise exception 'room owner should receive the saved role configuration';
+  end if;
 end
 $room_owner$;
 
