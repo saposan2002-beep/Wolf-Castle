@@ -133,7 +133,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         // that contain no individual night votes at all.
         val wolfTarget = when {
             nightLeaders.size == 1 -> nightLeaders.single()
-            validNightVotes.isEmpty() -> state.nightTargetId
+            state.nightVotes.isEmpty() -> state.nightTargetId
             else -> null
         }
         val protected = state.protectedPlayerIds + listOfNotNull(state.protectedPlayerId)
