@@ -1027,6 +1027,7 @@ private fun GameSessionScreen(
     val myUserId = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
     var game by remember(sessionId) { mutableStateOf<GameSessionState?>(null) }
     var roster by remember(sessionId) { mutableStateOf<List<SessionPlayerRow>>(emptyList()) }
+    var gameEvents by remember(sessionId) { mutableStateOf<List<GameEventRow>>(emptyList()) }
     var playerProfiles by remember(sessionId) { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
     var myRole by remember(sessionId) { mutableStateOf<String?>(null) }
     var notice by remember(sessionId) { mutableStateOf("جارٍ تحميل حالة المباراة...") }
@@ -1042,6 +1043,7 @@ private fun GameSessionScreen(
                 game = freshGame
                 val freshRoster = repository.loadSessionPlayers(sessionId)
                 roster = freshRoster
+                gameEvents = repository.loadGameEvents(sessionId)
                 playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
                 val roleData = repository.loadMyRole(sessionId)
                 myRole = roleData?.get("role")?.toString()?.trim('"')
@@ -1223,6 +1225,31 @@ private fun GameSessionScreen(
                 }
                 if (roster.isEmpty()) {
                     Text("لم تصل قائمة اللاعبين بعد.", color = TextSecondary, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = Surface800,
+            border = BorderStroke(1.dp, Border)
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text("سجل أحداث المباراة", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("آخر الأحداث المسجلة في هذه المباراة", color = TextSecondary, fontSize = 10.sp)
+                Spacer(Modifier.height(8.dp))
+                if (gameEvents.isEmpty()) {
+                    Text("لا توجد أحداث مسجلة بعد.", color = TextSecondary, fontSize = 11.sp)
+                } else {
+                    gameEvents.take(12).forEach { event ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Text("الجولة ${event.roundNo} · ${event.kind}", color = Color(0xFFE7D6B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text(event.message, color = TextPrimary, fontSize = 12.sp)
+                        }
+                        if (event != gameEvents.take(12).lastOrNull()) Divider(color = Border.copy(alpha = .4f))
+                    }
                 }
             }
         }
