@@ -1213,6 +1213,19 @@ private fun GameSessionScreen(
     // overwrite a newer authoritative game snapshot.
     val snapshotMutex = remember(sessionId) { Mutex() }
 
+    fun refreshDelayMillis(maxDelayMillis: Long): Long {
+        val deadline = runCatching {
+            game?.phaseEndsAt?.let {
+                java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli()
+            }
+        }.getOrNull() ?: return maxDelayMillis
+        val remaining = deadline - System.currentTimeMillis()
+        // Wake at the deadline instead of waiting for the full recovery interval.
+        // If the server blocks advancement (for example, a pending hunter action),
+        // back off to a short retry rather than spinning.
+        return if (remaining > 0L) remaining.coerceIn(1000L, maxDelayMillis) else 5000L
+    }
+
     suspend fun refreshAuthoritativeSnapshot() = snapshotMutex.withLock {
         try {
             var freshGame = repository.loadGameSession(sessionId)
@@ -1274,9 +1287,10 @@ private fun GameSessionScreen(
             }
             channel.subscribe(blockUntilSubscribed = true)
             refreshAuthoritativeSnapshot()
-            // Keep a slow recovery snapshot in case a device reconnects after missed events.
+            // Keep a recovery snapshot in case a device reconnects after missed events.
+            // Refresh at the phase deadline rather than up to 20 seconds late.
             while (true) {
-                delay(20000)
+                delay(refreshDelayMillis(20000L))
                 refreshAuthoritativeSnapshot()
             }
         } catch (cancelled: CancellationException) {
@@ -1285,7 +1299,7 @@ private fun GameSessionScreen(
             notice = "المزامنة الفورية غير متاحة حالياً؛ جارٍ استخدام التحديث الاحتياطي."
             while (true) {
                 refreshAuthoritativeSnapshot()
-                delay(5000)
+                delay(refreshDelayMillis(5000L))
             }
         } finally {
             runCatching { client.realtime.removeChannel(channel) }
