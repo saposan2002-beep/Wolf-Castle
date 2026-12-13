@@ -1091,6 +1091,7 @@ private fun GameSessionScreen(
     var votedTarget by remember(sessionId) { mutableStateOf<String?>(null) }
     var nightBusy by remember(sessionId) { mutableStateOf(false) }
     var nightTarget by remember(sessionId) { mutableStateOf<String?>(null) }
+    var nightResult by remember(sessionId) { mutableStateOf<String?>(null) }
     var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
 
     LaunchedEffect(sessionId) {
@@ -1141,7 +1142,10 @@ private fun GameSessionScreen(
     }
     LaunchedEffect(phase) {
         if (phase != "vote") votedTarget = null
-        if (phase != "night") nightTarget = null
+        if (phase != "night") {
+            nightTarget = null
+            nightResult = null
+        }
     }
     val phaseLabel = when (phase) {
         "day" -> "النهار — المناقشة"
@@ -1290,8 +1294,15 @@ private fun GameSessionScreen(
                                     notice = ""
                                     scope.launch {
                                         try {
-                                            repository.submitNightAction(sessionId, player.userId)
+                                            val actionResult = repository.submitNightAction(sessionId, player.userId)
                                             nightTarget = player.userId
+                                            nightResult = if (myRole == "seer") {
+                                                when (actionResult["is_wolf"]?.toString()?.toBooleanStrictOrNull()) {
+                                                    true -> "نتيجة الكشف: هذا اللاعب من المستذئبين."
+                                                    false -> "نتيجة الكشف: هذا اللاعب ليس من المستذئبين."
+                                                    null -> "تم إرسال الكشف، لكن لم تصل نتيجة صالحة."
+                                                }
+                                            } else null
                                             notice = "تم إرسال الإجراء الليلي."
                                         } catch (e: Exception) {
                                             notice = userFacingError(e)
@@ -1318,6 +1329,10 @@ private fun GameSessionScreen(
                 if (phase == "night" && nightTarget != null) {
                     Spacer(Modifier.height(8.dp))
                     Text("تم إرسال إجراء الليل. قد تتمكن من تغييره قبل انتهاء المرحلة.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
+                    if (nightResult != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(nightResult!!, color = Color(0xFFE7D6B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 if (roster.isEmpty()) {
                     Text("لم تصل قائمة اللاعبين بعد.", color = TextSecondary, fontSize = 11.sp)
