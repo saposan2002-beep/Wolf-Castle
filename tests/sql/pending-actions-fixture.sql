@@ -27,7 +27,7 @@ create table public.rooms (
  tie_rule text not null default 'none'
 );
 create table public.game_sessions (
- id uuid primary key, room_id uuid, phase text not null,
+ id uuid primary key default gen_random_uuid(), room_id uuid, phase text not null,
  round_no integer not null default 1, phase_ends_at timestamptz not null default now(),
  phase_started_at timestamptz not null default now(), revoted boolean not null default false,
  winner text, winner_users uuid[] not null default '{}', next_phase text, prot uuid[] not null default '{}',
