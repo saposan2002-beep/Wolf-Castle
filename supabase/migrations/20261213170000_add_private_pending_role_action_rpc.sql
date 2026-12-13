@@ -16,6 +16,7 @@ begin
   from public.pending_actions pa
   where pa.session_id = p_sid
     and pa.user_id = auth.uid()
+    and pa.kind in ('shot', 'revenge')
     and not pa.resolved
   order by pa.created_at, pa.id;
 end;
