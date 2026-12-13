@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
  */
 object WolfCastleBackend {
     val authSuccessEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val authErrorEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
     val client by lazy {
         createSupabaseClient(
@@ -37,10 +36,7 @@ object WolfCastleBackend {
     fun handleAuthIntent(intent: Intent) {
         client.handleDeeplinks(
             intent = intent,
-            onSessionSuccess = { authSuccessEvents.tryEmit(Unit) },
-            onError = { error ->
-                authErrorEvents.tryEmit(error.message ?: "تعذر إكمال تسجيل الدخول بواسطة Google.")
-            }
+            onSessionSuccess = { authSuccessEvents.tryEmit(Unit) }
         )
     }
 
