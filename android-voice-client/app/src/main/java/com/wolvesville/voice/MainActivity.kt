@@ -107,13 +107,22 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    room.connect(credentials.first, credentials.second)
-                    val micOk = room.localParticipant.setMicrophoneEnabled(true)
+                    room.connect(credentials.url, credentials.token)
+                    val micOk = if (credentials.canPublish) {
+                        room.localParticipant.setMicrophoneEnabled(true)
+                    } else {
+                        room.localParticipant.setMicrophoneEnabled(false)
+                        false
+                    }
                     connected = true
                     micEnabled = micOk
                     participantCount = room.remoteParticipants.size
                     status = "متصل"
-                    message = if (micOk) "تم الاتصال بالغرفة والميكروفون يعمل" else "تم الاتصال؛ النشر الصوتي غير مسموح في هذه المرحلة أو تعذّر تشغيل الميكروفون"
+                    message = when {
+                        !credentials.canPublish -> "تم الاتصال؛ الميكروفون مغلق حسب مرحلة المباراة"
+                        micOk -> "تم الاتصال بالغرفة والميكروفون يعمل"
+                        else -> "تم الاتصال؛ تعذّر تشغيل الميكروفون"
+                    }
                     phaseSyncJob?.cancel()
                     if (mode == "match") {
                         phaseSyncJob = lifecycleScope.launch {
@@ -237,7 +246,13 @@ class MainActivity : ComponentActivity() {
         return JSONObject(response).getString("access_token")
     }
 
-    private fun fetchVoiceToken(accessToken: String, id: String, mode: String): Pair<String, String> {
+    private data class VoiceCredentials(
+        val url: String,
+        val token: String,
+        val canPublish: Boolean
+    )
+
+    private fun fetchVoiceToken(accessToken: String, id: String, mode: String): VoiceCredentials {
         val url = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/livekit-token")
         val body = if (mode == "lobby") JSONObject().put("action", "token").put("room_id", id)
                    else JSONObject().put("action", "token").put("session_id", id)
@@ -246,7 +261,11 @@ class MainActivity : ComponentActivity() {
             "Authorization" to "Bearer $accessToken"
         ), body.toString())
         val data = JSONObject(response)
-        return data.getString("url") to data.getString("token")
+        return VoiceCredentials(
+            url = data.getString("url"),
+            token = data.getString("token"),
+            canPublish = if (mode == "lobby") true else data.optBoolean("can_publish", false)
+        )
     }
 
     private fun syncVoicePermissions(accessToken: String, sessionId: String) {
