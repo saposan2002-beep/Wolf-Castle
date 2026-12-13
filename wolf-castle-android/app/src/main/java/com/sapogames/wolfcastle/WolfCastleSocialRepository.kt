@@ -110,6 +110,34 @@ private data class GameVoteParams(
 )
 
 @Serializable
+private data class WitchActionParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_potion") val potion: String,
+    @SerialName("p_target") val targetId: String? = null
+)
+
+@Serializable
+private data class RoleActionParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_action") val action: String,
+    @SerialName("p_target") val targetId: String? = null
+)
+
+@Serializable
+private data class CupidLinkParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_first") val firstId: String,
+    @SerialName("p_second") val secondId: String
+)
+
+@Serializable
+private data class MediumAskParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_dead_player") val deadPlayerId: String,
+    @SerialName("p_question") val question: String
+)
+
+@Serializable
 private data class SessionIdParams(@SerialName("p_sid") val sessionId: String)
 
 @Serializable
@@ -228,6 +256,41 @@ class WolfCastleSocialRepository {
     suspend fun submitNightAction(sessionId: String, targetId: String): JsonObject {
         requireSignedIn()
         return client.postgrest.rpc("submit_night_action", GameVoteParams(sessionId, targetId)).decodeAs<JsonObject>()
+    }
+
+    suspend fun useWitchPotion(sessionId: String, potion: String, targetId: String? = null): JsonObject {
+        requireSignedIn()
+        require(potion in setOf("sleep", "poison")) { "اختيار الجرعة غير صالح." }
+        return client.postgrest.rpc("witch_action", WitchActionParams(sessionId, potion, targetId)).decodeAs<JsonObject>()
+    }
+
+    suspend fun useWhiteWolfAction(sessionId: String, action: String, targetId: String) {
+        requireSignedIn()
+        require(action in setOf("pack", "hunt")) { "نوع الهجوم غير صالح." }
+        client.postgrest.rpc("white_wolf_action", RoleActionParams(sessionId, action, targetId))
+    }
+
+    suspend fun useArsonistAction(sessionId: String, action: String, targetId: String? = null) {
+        requireSignedIn()
+        require(action in setOf("fuel", "ignite")) { "اختيار الحارق غير صالح." }
+        client.postgrest.rpc("arsonist_action", RoleActionParams(sessionId, action, targetId))
+    }
+
+    suspend fun linkCupidPlayers(sessionId: String, firstId: String, secondId: String) {
+        requireSignedIn()
+        require(firstId != secondId) { "اختر لاعبين مختلفين." }
+        client.postgrest.rpc("cupid_link", CupidLinkParams(sessionId, firstId, secondId))
+    }
+
+    suspend fun useLittleGirlSpy(sessionId: String): JsonObject {
+        requireSignedIn()
+        return client.postgrest.rpc("little_girl_spy", SessionIdParams(sessionId)).decodeAs<JsonObject>()
+    }
+
+    suspend fun askMedium(sessionId: String, deadPlayerId: String, question: String): JsonObject {
+        requireSignedIn()
+        require(question in setOf("team", "is_wolf", "role")) { "نوع السؤال غير صالح." }
+        return client.postgrest.rpc("medium_ask", MediumAskParams(sessionId, deadPlayerId, question)).decodeAs<JsonObject>()
     }
 
     suspend fun sendFriendRequest(playerId: String): String {
