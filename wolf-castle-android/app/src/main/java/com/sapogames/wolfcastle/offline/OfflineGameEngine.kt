@@ -202,6 +202,11 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
     /** Resolve the hunter's mandatory shot after the hunter is eliminated. */
     fun resolveHunterShot(state: OfflineGameState, targetId: String): OfflineGameState {
         val hunterId = state.pendingHunterId ?: error("لا يوجد فعل صياد معلّق")
+        val hunter = state.players.firstOrNull { it.id == hunterId }
+            ?: error("الصياد المعلّق غير موجود")
+        check(hunter.role == OfflineRole.HUNTER && !hunter.isAlive) {
+            "الفعل المعلّق يجب أن يعود إلى صياد خرج من المباراة"
+        }
         val target = state.livingPlayers.firstOrNull { it.id == targetId }
             ?: error("هدف الصياد غير صالح")
         require(target.id != hunterId) { "لا يمكن للصياد استهداف نفسه" }
