@@ -779,7 +779,7 @@ private fun ProfilePreview(
     var bio by remember(initialProfile?.id, initialProfile?.bio) { mutableStateOf(initialProfile?.bio ?: "أهلاً بك في عالمي!") }
     var avatarEmoji by remember(initialProfile?.id, initialProfile?.avatarEmoji) { mutableStateOf(initialProfile?.avatarEmoji ?: "🐺") }
     var selectedFrame by remember(initialProfile?.id, initialProfile?.avatarFrame) {
-        mutableStateOf(if (initialProfile?.avatarFrame == "إطار أزرق") "إطار فضي" else "هالة قمرية")
+        mutableStateOf(if (initialProfile?.avatarFrame == "إطار أزرق" || initialProfile?.avatarFrame == "إطار فضي") "إطار فضي" else "إطار برونزي")
     }
     var selectedCover by remember(initialProfile?.id, initialProfile?.coverTheme) { mutableStateOf(initialProfile?.coverTheme ?: "قلعة الليل") }
     var selectedTitle by remember(initialProfile?.id, initialProfile?.playerTitle) { mutableStateOf(initialProfile?.playerTitle ?: "رحّالة جديد") }
@@ -854,7 +854,7 @@ private fun ProfilePreview(
     Spacer(Modifier.height(16.dp))
     ProfileChoiceSection("الصورة الرمزية", listOf("😀", "🐺", "🌙", "🦊", "🛡"), avatarEmoji) { avatarEmoji = it; status = "تم تغيير الصورة الرمزية." }
     Spacer(Modifier.height(13.dp))
-    ProfileChoiceSection("إطار الصورة", listOf("هالة قمرية", "إطار فضي"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
+    ProfileChoiceSection("إطار الصورة", listOf("إطار برونزي", "إطار فضي"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
     Spacer(Modifier.height(13.dp))
     ProfileChoiceSection("غلاف الملف", listOf("قلعة الليل", "الغابة الضبابية"), selectedCover) { selectedCover = it; status = "تم تغيير الغلاف." }
     Spacer(Modifier.height(13.dp))
@@ -868,7 +868,7 @@ private fun ProfilePreview(
                 scope.launch {
                     status = "جارٍ حفظ الملف الشخصي..."
                     try {
-                        val storedFrame = if (selectedFrame == "إطار فضي") "إطار أزرق" else "هالة بنفسجية"
+                        val storedFrame = selectedFrame
                         val updated = WolfCastleAuthRepository().updateProfile(playerName, bio, avatarEmoji, storedFrame, selectedCover, selectedTitle)
                         onProfileUpdated(updated)
                         status = "تم حفظ بيانات ملفك الشخصي في حسابك."
