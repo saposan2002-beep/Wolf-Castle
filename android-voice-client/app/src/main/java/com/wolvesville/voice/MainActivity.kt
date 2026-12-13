@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(22.dp))
-                Text("WOLVESVILLE", color = Teal, fontSize = 13.sp, letterSpacing = 4.sp)
+                Text("WOLF CASTLE", color = Teal, fontSize = 13.sp, letterSpacing = 4.sp)
                 Text("الدردشة الصوتية", color = Color.White, fontSize = 29.sp)
                 Text("غرف صوتية مباشرة وآمنة", color = Muted, fontSize = 14.sp)
                 Spacer(Modifier.height(24.dp))
