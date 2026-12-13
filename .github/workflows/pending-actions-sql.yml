@@ -1,5 +1,5 @@
 name: Isolated pending-action SQL tests
-# Includes the production phase-resume path.
+# Includes production phase-resume and natural hunter-avenger death-chain coverage.
 
 on:
   workflow_dispatch:
