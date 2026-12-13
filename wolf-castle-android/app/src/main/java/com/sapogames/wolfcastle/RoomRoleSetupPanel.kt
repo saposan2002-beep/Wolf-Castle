@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -77,6 +78,8 @@ internal fun RoomRoleSetupPanel(roomId: String) {
             counts = roles.associate { option ->
                 option.key to (saved?.get(option.key)?.jsonPrimitive?.intOrNull ?: option.defaultCount)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message?.take(160) ?: "تعذر تحميل إعدادات الأدوار."
         } finally {
@@ -138,6 +141,8 @@ internal fun RoomRoleSetupPanel(roomId: String) {
                                 warnings.isNotEmpty() -> "تم الحفظ. تنبيهات: " + warnings.joinToString("، ")
                                 else -> "تم حفظ الإعدادات وهي صالحة لعدد اللاعبين الحالي."
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (error: Exception) {
                             notice = error.message?.take(200) ?: "تعذر حفظ إعدادات الأدوار."
                         } finally {
