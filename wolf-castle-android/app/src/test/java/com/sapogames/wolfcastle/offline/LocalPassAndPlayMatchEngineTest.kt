@@ -17,7 +17,7 @@ class LocalPassAndPlayMatchEngineTest {
     @Test fun nightActionsArePrivateAndValidated() {
         val state = engine.start(players())
         val next = engine.submitNightAction(state,"w1","v1")
-        assertFalse(next.nightActions.containsKey("w1").not())
+        assertTrue(next.nightActions.containsKey("w1"))
         assertThrows(IllegalArgumentException::class.java) { engine.submitNightAction(next,"w1","v2") }
         assertThrows(IllegalArgumentException::class.java) { engine.submitNightAction(state,"w1","w2") }
     }
