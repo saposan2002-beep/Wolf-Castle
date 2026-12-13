@@ -42,6 +42,7 @@ internal fun RoleSpecialActions(
     var busy by remember { mutableStateOf(false) }
     var first by remember { mutableStateOf<String?>(null) }
     var second by remember { mutableStateOf<String?>(null) }
+    var mediumQuestion by remember(sessionId) { mutableStateOf("team") }
 
     fun runAction(block: suspend () -> String) {
         if (busy) return
@@ -59,7 +60,9 @@ internal fun RoleSpecialActions(
         }
     }
 
-    val aliveTargets = players.filter { it.alive && it.userId != me }
+    // Cupid may select themself as one of the two lovers; other role targets
+    // continue to exclude the acting player.
+    val aliveTargets = players.filter { it.alive && (it.userId != me || role == "cupid") }
     val deadTargets = players.filter { !it.alive }
 
     Surface(
@@ -173,16 +176,35 @@ internal fun RoleSpecialActions(
                     }, modifier = Modifier.fillMaxWidth()) { Text("محاولة التجسس") }
                 }
                 "medium" -> {
-                    Text("اختر لاعباً ميتاً لتسأل عن دوره.", color = Color(0xFFD5E0E4))
+                    Text("اختر نوع السؤال أولاً، ثم اختر لاعباً ميتاً.", color = Color(0xFFD5E0E4))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "team" to "ما فريقه؟",
+                            "is_wolf" to "هل كان مستذئباً؟",
+                            "role" to "ما دوره؟"
+                        ).forEach { (key, label) ->
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = { mediumQuestion = key }
+                            ) { Text(if (mediumQuestion == key) "✓ $label" else label) }
+                        }
+                    }
                     if (deadTargets.isEmpty()) Text("لا يوجد لاعب ميت يمكن سؤاله بعد.", color = Color(0xFFFFD38A))
                     deadTargets.forEach { player ->
                         TextButton(enabled = !busy, onClick = {
                             runAction {
-                                val result = repository.askMedium(sessionId, player.userId, "role")
-                                val roleKey = result["answer"]?.toString()?.trim('"') ?: "غير معروف"
-                                "إجابة الروح: دور اللاعب هو $roleKey."
+                                val result = repository.askMedium(sessionId, player.userId, mediumQuestion)
+                                val answer = result["answer"]?.toString()?.trim('"') ?: "غير معروف"
+                                val questionLabel = when (mediumQuestion) {
+                                    "team" -> "فريقه"
+                                    "is_wolf" -> "هل كان مستذئباً"
+                                    else -> "دوره"
+                                }
+                                "إجابة الروح عن $questionLabel: $answer."
                             }
-                        }) { Text("اسأل عن دور ${profiles[player.userId]?.displayName ?: "اللاعب"}") }
+                        }) {
+                            Text("اسأل ${profiles[player.userId]?.displayName ?: "اللاعب"}")
+                        }
                     }
                 }
             }
