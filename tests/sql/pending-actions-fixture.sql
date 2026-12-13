@@ -620,7 +620,7 @@ $function$;
 -- Mirrors the production resolver body inspected on 2026-12-13.
 create or replace function public.resolve_pending_action(p_sid uuid,p_action_id bigint,p_target uuid)
 returns void language plpgsql security definer set search_path=public
-as $function$;
+as $function$
 declare
   pa public.pending_actions%rowtype;
   s public.game_sessions%rowtype;
