@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -32,17 +33,26 @@ internal fun PendingRoleActionsPanel(
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
     var actions by remember(sessionId) { mutableStateOf<List<PendingRoleAction>>(emptyList()) }
+    var loadError by remember(sessionId) { mutableStateOf<String?>(null) }
     var busyActionId by remember(sessionId) { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(sessionId, phase) {
         while (phase != "finished") {
-            runCatching { repository.loadMyPendingActions(sessionId) }
-                .onSuccess { actions = it }
+            try {
+                actions = repository.loadMyPendingActions(sessionId)
+                loadError = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Keep the last known actions visible, but never hide a failed
+                // pending-action request: the server may be waiting for this player.
+                loadError = error.message?.take(160) ?: "تعذر تحميل الإجراء الخاص بك."
+            }
             delay(2500)
         }
     }
 
-    if (phase == "finished" || actions.isEmpty()) return
+    if (phase == "finished" || (actions.isEmpty() && loadError == null)) return
 
     val me = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
     val aliveTargets = players.filter { it.alive && it.userId != me }
@@ -53,11 +63,25 @@ internal fun PendingRoleActionsPanel(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text("إجراء أخير مطلوب", color = Color(0xFFFFD38A))
             Text(
-                "اختر هدف الإجراء حتى تتمكن المباراة من المتابعة.",
-                color = Color(0xFFD5E0E4)
+                if (loadError != null) "تعذر تحديث الإجراء الخاص" else "إجراء أخير مطلوب",
+                color = Color(0xFFFFD38A)
             )
+            if (loadError != null) {
+                Text(
+                    "لم نتمكن من جلب الإجراء من الخادم: $loadError",
+                    color = Color(0xFFFFB3A8)
+                )
+                Text(
+                    "ستتم إعادة المحاولة تلقائياً؛ لا تغادر المباراة إذا كان دورك يتطلب إجراءً أخيراً.",
+                    color = Color(0xFFD5E0E4)
+                )
+            } else {
+                Text(
+                    "اختر هدف الإجراء حتى تتمكن المباراة من المتابعة.",
+                    color = Color(0xFFD5E0E4)
+                )
+            }
             actions.forEach { action ->
                 Spacer(Modifier.height(8.dp))
                 Text(
