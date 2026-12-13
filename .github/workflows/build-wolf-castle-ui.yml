@@ -9,6 +9,10 @@ on:
       - wolf-castle-android/**
       - .github/workflows/build-wolf-castle-ui.yml
 
+concurrency:
+  group: wolf-castle-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
