@@ -94,7 +94,12 @@ internal fun PendingRoleActionsPanel(
                     color = Color.White
                 )
                 val allowed = action.candidates?.toSet()
-                val targets = aliveTargets.filter { allowed == null || it.userId in allowed }
+                val targets = if (action.kind == "tiebreak") {
+                    // A leader must only see the exact tied candidates supplied by the server.
+                    allowed?.let { candidates -> aliveTargets.filter { it.userId in candidates } } ?: emptyList()
+                } else {
+                    aliveTargets.filter { allowed == null || it.userId in allowed }
+                }
                 if (targets.isEmpty()) {
                     Text("لا يوجد هدف صالح حالياً؛ أعد المحاولة بعد تحديث اللاعبين.", color = Color(0xFFFFD38A))
                 }
