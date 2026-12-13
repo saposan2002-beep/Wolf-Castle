@@ -2,6 +2,7 @@ package com.sapogames.wolfcastle
 
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,6 +34,11 @@ class WolfCastleAuthRepository {
             error("تم إرسال طلب الدخول لكن لم تُنشأ جلسة نشطة. تحقق من تأكيد البريد الإلكتروني ثم حاول تسجيل الدخول مجدداً.")
         }
         return loadMyProfile()
+    }
+
+    suspend fun signInWithGoogle() {
+        check(WolfCastleBackend.isConfigured()) { "إعداد مفتاح Supabase غير مكتمل في إعدادات البناء." }
+        client.auth.signInWith(Google)
     }
 
     suspend fun signUp(displayName: String, email: String, password: String): PlayerProfile? {
