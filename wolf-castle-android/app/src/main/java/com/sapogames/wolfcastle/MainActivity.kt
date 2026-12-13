@@ -1382,6 +1382,14 @@ private fun GameSessionScreen(
             onResult = { notice = it }
         )
 
+        PendingRoleActionsPanel(
+            sessionId = sessionId,
+            phase = phase,
+            players = roster,
+            profiles = playerProfiles,
+            onResult = { notice = it }
+        )
+
         Spacer(Modifier.height(14.dp))
         Surface(
             Modifier.fillMaxWidth(),
