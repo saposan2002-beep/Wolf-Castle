@@ -55,7 +55,7 @@ fun GameReactionPanel(
 
     LaunchedEffect(sessionId, myUserId) {
         val client = WolfCastleBackend.client
-        val channel = client.realtime.createChannel("wolf-game:$sessionId") {
+        val channel = client.realtime.channel("wolf-game:$sessionId") {
             isPrivate = true
             broadcast {
                 acknowledgeBroadcasts = true
@@ -89,7 +89,7 @@ fun GameReactionPanel(
             incoming.collect { payload ->
                 val emoji = payload["emoji"]?.jsonPrimitive?.contentOrNull
                 if (emoji != null && emoji in GameReactionChoices) {
-                    recentReactions = (listOf(emoji!!) + recentReactions).take(10)
+                    recentReactions = (listOf(emoji) + recentReactions).take(10)
                 }
             }
         } catch (error: Exception) {
@@ -136,4 +136,3 @@ fun GameReactionPanel(
         }
     }
 }
-
