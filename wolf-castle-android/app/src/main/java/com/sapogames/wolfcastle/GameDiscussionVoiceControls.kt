@@ -57,6 +57,13 @@ private data class GameVoiceTokenResponse(
     val can_publish: Boolean = false
 )
 
+@Serializable
+private data class GameVoiceSyncResponse(
+    val ok: Boolean,
+    val updated: Int = 0,
+    val can_publish: Boolean = false
+)
+
 /**
  * In-game discussion voice. This is intentionally separate from LobbyVoiceControls:
  * game sessions use session_id as the LiveKit room name and server-side phase permissions.
@@ -138,13 +145,14 @@ fun GameDiscussionVoiceControls(
     LaunchedEffect(sessionId, phase, connected) {
         if (connected && lastSyncedPhase != phase) {
             try {
-                WolfCastleBackend.client.functions.invoke(
+                val syncResult = WolfCastleBackend.client.functions.invoke(
                     function = "livekit-token",
                     body = buildJsonObject {
                         put("action", "sync")
                         put("session_id", sessionId)
                     }
-                )
+                ).body<GameVoiceSyncResponse>()
+                serverAllowsPublish = syncResult.can_publish
                 lastSyncedPhase = phase
                 if (!phaseAllowsDiscussion && microphoneEnabled) {
                     liveRoom?.localParticipant?.setMicrophoneEnabled(false)
@@ -191,6 +199,7 @@ fun GameDiscussionVoiceControls(
                 }
             } else {
                 Surface(
+                    modifier = Modifier.weight(1f),
                     shape = CircleShape,
                     color = if (microphoneEnabled) Color(0xFF173C4B) else Color(0xFF38272A),
                     border = BorderStroke(
@@ -199,6 +208,7 @@ fun GameDiscussionVoiceControls(
                     )
                 ) {
                     OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             scope.launch {
                                 val next = !microphoneEnabled
@@ -217,7 +227,6 @@ fun GameDiscussionVoiceControls(
                             }
                         },
                         enabled = phaseAllowsDiscussion && serverAllowsPublish,
-                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             if (microphoneEnabled) Icons.Outlined.Mic else Icons.Outlined.MicOff,
