@@ -28,4 +28,4 @@ The sign-in callback is handled by the app's manifest intent filter and Supabase
 
 GitHub Actions workflow: **Build Wolf Castle UI APK**.
 
-It builds the actual source under `wolf-castle-android/`, not the archived ZIP. The workflow uses JDK 17, Android SDK 35 and Gradle 8.9.
+It builds the actual source under `wolf-castle-android/`, not the archived ZIP. The workflow uses JDK 17, Android SDK 35 and Gradle 8.9. Maven Central dependencies are resolved through a Google-hosted mirror first to reduce rate-limit failures; duplicate branch builds are serialized by GitHub Actions concurrency.
