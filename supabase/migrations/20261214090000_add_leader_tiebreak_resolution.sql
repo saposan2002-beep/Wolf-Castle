@@ -87,7 +87,8 @@ begin
   if p_target is null
      or p_target = auth.uid()
      or not public._alive(p_sid, p_target)
-     or (pa.candidates is not null and not (p_target = any(pa.candidates))) then
+     or pa.candidates is null
+     or not (p_target = any(pa.candidates)) then
     raise exception 'الهدف ليس ضمن خيارات التعادل المسموحة';
   end if;
 
