@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 @Serializable
-data class PassAndPlayPlayer(val id: String, val name: String, val role: OfflineRole)
+data class PassAndPlayPlayer(val id: String, val name: String, val role: OfflineRole, val isAlive: Boolean = true)
 
 @Serializable
 data class PassAndPlayState(
