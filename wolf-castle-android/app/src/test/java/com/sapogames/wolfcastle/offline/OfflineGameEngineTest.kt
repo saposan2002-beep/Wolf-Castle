@@ -188,6 +188,25 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun hunterShotThatEliminatesTheLastPlayerEndsAsDraw() {
+        val engine = OfflineGameEngine(Random(19))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("hunter", "صياد", OfflineRole.HUNTER, isAlive = false),
+                OfflinePlayer("last", "آخر لاعب", OfflineRole.VILLAGER)
+            ),
+            phase = OfflinePhase.DAY,
+            pendingHunterId = "hunter"
+        )
+
+        val resolved = engine.resolveHunterShot(state, "last")
+
+        assertEquals(0, resolved.livingPlayers.size)
+        assertNull(resolved.winner)
+        assertEquals(OfflinePhase.FINISHED, resolved.phase)
+    }
+
+    @Test
     fun deadPlayerCannotCastVote() {
         val engine = OfflineGameEngine(Random(11))
         val state = OfflineGameState(
