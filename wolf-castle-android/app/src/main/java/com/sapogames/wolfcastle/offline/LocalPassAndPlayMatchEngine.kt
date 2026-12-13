@@ -11,6 +11,7 @@ data class LocalMatchState(
     val phase: LocalMatchPhase = LocalMatchPhase.NIGHT,
     val day: Int = 1,
     val nightActions: Map<String, String> = emptyMap(),
+    val nightActionActors: Set<String> = emptySet(),
     val protectedIds: Set<String> = emptySet(),
     val votes: Map<String, String> = emptyMap(),
     val winner: OfflineFaction? = null,
@@ -35,7 +36,7 @@ class LocalPassAndPlayMatchEngine {
         require(actor.role in setOf(OfflineRole.WEREWOLF, OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD)) {
             "هذا الدور لا يملك فعلاً ليلياً."
         }
-        require(actor.id !in state.nightActions && actor.id !in state.protectedIds) { "نفذت فعلك الليلي بالفعل." }
+        require(actor.id !in state.nightActionActors) { "نفذت فعلك الليلي بالفعل." }
         when (actor.role) {
             OfflineRole.WEREWOLF -> require(target.role !in setOf(OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF)) {
                 "لا يمكن للذئب استهداف عضو من القطيع."
@@ -46,7 +47,7 @@ class LocalPassAndPlayMatchEngine {
         }
         return when (actor.role) {
             OfflineRole.DOCTOR, OfflineRole.BODYGUARD ->
-                state.copy(protectedIds = state.protectedIds + targetId, log = state.log + "تم تسجيل الحماية.")
+                state.copy(protectedIds = state.protectedIds + targetId, nightActionActors = state.nightActionActors + actorId, log = state.log + "تم تسجيل الحماية.")
             else -> state.copy(nightActions = state.nightActions + (actorId to targetId),
                 log = state.log + "تم تسجيل الفعل الليلي.")
         }
@@ -64,7 +65,7 @@ class LocalPassAndPlayMatchEngine {
         val players = state.players.map { if (it.id == victimId) it.copy(isAlive = false) else it }
         val winner = winner(players)
         return state.copy(players = players, phase = if (winner == null) LocalMatchPhase.DAY else LocalMatchPhase.FINISHED,
-            nightActions = emptyMap(), protectedIds = emptySet(), votes = emptyMap(), winner = winner,
+            nightActions = emptyMap(), nightActionActors = emptySet(), protectedIds = emptySet(), votes = emptyMap(), winner = winner,
             log = state.log + (victimId?.let { id -> "${state.players.first { it.id == id }.name} خرج خلال الليل." }
                 ?: "انتهى الليل دون خروج لاعب."))
     }
