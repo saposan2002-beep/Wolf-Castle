@@ -150,7 +150,7 @@ reset role;
 
 -- Exercise the exact production _die body: hunter death queues a shot;
 -- indirect avenger death queues revenge; direct killer retaliation is immediate.
-do $
+do $death_test$
 declare n integer;
 begin
   perform public._die('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,
