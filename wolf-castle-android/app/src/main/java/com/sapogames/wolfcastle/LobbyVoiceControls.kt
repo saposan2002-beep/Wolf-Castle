@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,7 +40,6 @@ import io.ktor.client.call.body
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -75,12 +75,17 @@ fun LobbyVoiceControls(roomId: String) {
                 )
                 val token = response.body<LiveKitTokenResponse>()
                 val room = LiveKit.create(context.applicationContext)
-                room.connect(token.url, token.token)
-                room.localParticipant.setMicrophoneEnabled(true)
-                liveRoom = room
-                connected = true
-                microphoneEnabled = true
-                message = "الصوت متصل — يمكنك التحدث مع أعضاء الغرفة."
+                try {
+                    room.connect(token.url, token.token)
+                    room.localParticipant.setMicrophoneEnabled(true)
+                    liveRoom = room
+                    connected = true
+                    microphoneEnabled = true
+                    message = "الصوت متصل — يمكنك التحدث مع أعضاء الغرفة."
+                } catch (connectError: Exception) {
+                    runCatching { room.disconnect() }
+                    throw connectError
+                }
             } catch (e: Exception) {
                 message = e.message?.take(150) ?: "تعذر الاتصال بالصوت. تحقق من اتصالك بالخادم."
             } finally {
@@ -104,9 +109,10 @@ fun LobbyVoiceControls(roomId: String) {
         else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    val latestRoom by rememberUpdatedState(liveRoom)
     DisposableEffect(roomId) {
         onDispose {
-            val oldRoom = liveRoom
+            val oldRoom = latestRoom
             if (oldRoom != null) scope.launch { runCatching { oldRoom.disconnect() } }
         }
     }
