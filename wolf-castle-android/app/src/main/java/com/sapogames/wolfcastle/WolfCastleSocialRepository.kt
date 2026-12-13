@@ -80,6 +80,16 @@ data class SessionPlayerRow(
 )
 
 @Serializable
+data class GameEventRow(
+    val id: Long,
+    @SerialName("session_id") val sessionId: String,
+    @SerialName("round_no") val roundNo: Int,
+    val kind: String,
+    val message: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
 private data class GameVoteParams(
     @SerialName("p_sid") val sessionId: String,
     @SerialName("p_target") val targetId: String
@@ -165,6 +175,13 @@ class WolfCastleSocialRepository {
         return client.from("session_players").select {
             filter { eq("session_id", sessionId) }
         }.decodeList<SessionPlayerRow>().sortedBy { it.seatNo }
+    }
+
+    suspend fun loadGameEvents(sessionId: String): List<GameEventRow> {
+        requireSignedIn()
+        return client.from("game_events").select {
+            filter { eq("session_id", sessionId) }
+        }.decodeList<GameEventRow>().sortedByDescending { it.createdAt }.take(30)
     }
 
     suspend fun loadMyRole(sessionId: String): JsonObject? {
