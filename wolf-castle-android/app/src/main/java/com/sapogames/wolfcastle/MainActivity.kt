@@ -1157,6 +1157,8 @@ private fun GameSessionScreen(
                     phase = phase,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(12.dp))
+                GameReactionPanel(sessionId = sessionId, myUserId = myUserId)
                 if (notice.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
