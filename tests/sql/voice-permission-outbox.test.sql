@@ -116,3 +116,18 @@ BEGIN
   END IF;
 END
 $retry_schedule_assert$;
+
+
+DO $dispatcher_assert$
+DECLARE queued_count integer; request_count integer;
+BEGIN
+  queued_count:=public.dispatch_pending_voice_permission_sync();
+  SELECT count(*) INTO request_count
+  FROM net.http_requests
+  WHERE body->>'session_id'='a1000000-0000-4000-8000-000000000001';
+
+  IF queued_count<>1 OR request_count<>3 THEN
+    RAISE EXCEPTION 'retry dispatcher should enqueue one request for the pending session; got %, %',queued_count,request_count;
+  END IF;
+END
+$dispatcher_assert$;
