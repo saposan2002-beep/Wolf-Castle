@@ -127,8 +127,14 @@ private fun WolfCastleAuth(
                 color = Violet.copy(alpha = .16f),
                 border = BorderStroke(1.dp, Violet.copy(alpha = .45f))
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("🌙", color = TextPrimary, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(listOf(Color(0xFFF4F8F9), Color(0xFFB8CBD2), Color(0xFF718995))),
+                        RoundedCornerShape(25.dp)
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("☾", color = Night950, fontSize = 48.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(16.dp))
