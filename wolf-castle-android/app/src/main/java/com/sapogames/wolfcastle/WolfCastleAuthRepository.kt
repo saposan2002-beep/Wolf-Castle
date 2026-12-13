@@ -15,7 +15,7 @@ data class PlayerProfile(
     @SerialName("display_name") val displayName: String,
     @SerialName("avatar_emoji") val avatarEmoji: String = "😀",
     val bio: String = "",
-    @SerialName("avatar_frame") val avatarFrame: String = "هالة بنفسجية",
+    @SerialName("avatar_frame") val avatarFrame: String = "إطار برونزي",
     @SerialName("cover_theme") val coverTheme: String = "قلعة الليل",
     @SerialName("player_title") val playerTitle: String = "رحّالة جديد"
 )
@@ -76,7 +76,7 @@ class WolfCastleAuthRepository {
         require(cleanName.length in 2..24) { "يجب أن يتراوح اسم اللاعب بين حرفين و24 حرفاً." }
         require(cleanBio.length <= 90) { "النبذة يجب ألا تتجاوز 90 حرفاً." }
         require(avatarEmoji in setOf("😀", "🐺", "🌙", "🦊", "🛡")) { "الأفاتار المختار غير مدعوم." }
-        require(avatarFrame in setOf("هالة بنفسجية", "إطار أزرق")) { "الإطار المختار غير مدعوم." }
+        require(avatarFrame in setOf("إطار برونزي", "إطار فضي")) { "الإطار المختار غير مدعوم." }
         require(coverTheme in setOf("قلعة الليل", "الغابة الضبابية")) { "الغلاف المختار غير مدعوم." }
         require(playerTitle in setOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال")) { "اللقب المختار غير مدعوم." }
 
