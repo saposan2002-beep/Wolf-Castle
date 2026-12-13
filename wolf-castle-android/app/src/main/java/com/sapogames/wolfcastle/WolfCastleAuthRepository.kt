@@ -68,7 +68,7 @@ class WolfCastleAuthRepository {
         val cleanBio = bio.trim()
         require(cleanName.length in 2..24) { "يجب أن يتراوح اسم اللاعب بين حرفين و24 حرفاً." }
         require(cleanBio.length <= 90) { "النبذة يجب ألا تتجاوز 90 حرفاً." }
-        require(avatarEmoji in setOf("🐺", "🌙", "🦊", "🛡")) { "الأفاتار المختار غير مدعوم." }
+        require(avatarEmoji in setOf("😀", "🐺", "🌙", "🦊", "🛡")) { "الأفاتار المختار غير مدعوم." }
         require(avatarFrame in setOf("هالة بنفسجية", "إطار أزرق")) { "الإطار المختار غير مدعوم." }
         require(coverTheme in setOf("قلعة الليل", "الغابة الضبابية")) { "الغلاف المختار غير مدعوم." }
         require(playerTitle in setOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال")) { "اللقب المختار غير مدعوم." }
