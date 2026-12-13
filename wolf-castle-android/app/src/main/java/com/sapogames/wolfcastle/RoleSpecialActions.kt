@@ -96,6 +96,17 @@ internal fun RoleSpecialActions(
                             }
                         }) { Text("هجوم القطيع: ${profiles[player.userId]?.displayName ?: "لاعب"}") }
                     }
+                    if (roundNo % 2 == 0) {
+                        Text("القتل المنفصل متاح في الليالي الزوجية؛ اختر مستذئباً عادياً.", color = Color(0xFFFFD38A))
+                        aliveTargets.forEach { player ->
+                            TextButton(enabled = !busy, onClick = {
+                                runAction {
+                                    repository.useWhiteWolfAction(sessionId, "hunt", player.userId)
+                                    "تم تسجيل محاولة القتل المنفصل على ${profiles[player.userId]?.displayName ?: "اللاعب"}."
+                                }
+                            }) { Text("القتل المنفصل: ${profiles[player.userId]?.displayName ?: "لاعب"}") }
+                        }
+                    }
                 }
                 "arsonist" -> {
                     Text("ضع الوقود على لاعب أو أشعل جميع الأهداف التي جهزتها سابقاً.", color = Color(0xFFD5E0E4))
