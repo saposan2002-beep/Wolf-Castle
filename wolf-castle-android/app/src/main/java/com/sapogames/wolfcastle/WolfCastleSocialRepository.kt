@@ -178,6 +178,11 @@ class WolfCastleSocialRepository {
         client.postgrest.rpc("cast_vote", GameVoteParams(sessionId, targetId))
     }
 
+    suspend fun submitNightAction(sessionId: String, targetId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("submit_night_action", GameVoteParams(sessionId, targetId))
+    }
+
     suspend fun sendFriendRequest(playerId: String): String {
         requireSignedIn()
         require(playerId.trim().length in 3..24) { "معرّف اللاعب غير صالح." }
