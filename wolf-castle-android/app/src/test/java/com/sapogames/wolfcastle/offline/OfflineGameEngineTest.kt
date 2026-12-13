@@ -421,8 +421,8 @@ class OfflineGameEngineTest {
             votes = mapOf(
                 "v1" to "v1",
                 "v2" to "w1",
-                "v3" to "w1",
-                "v4" to "w2",
+                "v3" to "w2",
+                "v4" to "v1",
                 "w1" to "v2",
                 "w2" to "v3"
             )
@@ -430,9 +430,10 @@ class OfflineGameEngineTest {
 
         val resolved = engine.resolveVote(state)
 
-        assertFalse("Self-votes must not be counted", resolved.livingPlayers.none { it.id == "w1" })
-        assertEquals(5, resolved.livingPlayers.size)
+        assertEquals("Ignoring the self-vote leaves a tie among valid votes",
+            6, resolved.livingPlayers.size)
         assertEquals(OfflinePhase.NIGHT, resolved.phase)
+        assertTrue(resolved.log.last().contains("تعادل"))
     }
 
     @Test
