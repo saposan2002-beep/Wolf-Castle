@@ -1320,6 +1320,16 @@ private fun GameSessionScreen(
             }
         }
 
+        RoleSpecialActions(
+            sessionId = sessionId,
+            role = myRole,
+            phase = phase,
+            roundNo = game?.roundNo ?: 1,
+            players = roster,
+            profiles = playerProfiles,
+            onResult = { notice = it }
+        )
+
         Spacer(Modifier.height(14.dp))
         Surface(
             Modifier.fillMaxWidth(),
