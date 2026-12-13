@@ -29,6 +29,8 @@ data class OfflineGameState(
     val nightTargetId: String? = null,
     val nightVotes: Map<String, String> = emptyMap(),
     val protectedPlayerId: String? = null,
+    val protectedPlayerIds: Set<String> = emptySet(),
+    val humanNightActionUsed: Boolean = false,
     val votes: Map<String, String> = emptyMap(),
     val pendingHunterId: String? = null,
     val log: List<String> = emptyList(),
@@ -64,16 +66,17 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
         val human = state.human ?: error("اللاعب غير موجود")
         require(human.isAlive) { "لا يمكنك تنفيذ فعل بعد خروجك" }
+        require(!state.humanNightActionUsed) { "لقد استخدمت قدرتك في هذه الليلة بالفعل" }
         val target = state.livingPlayers.firstOrNull { it.id == targetId } ?: error("الهدف غير صالح")
         require(target.id != human.id) { "لا يمكنك اختيار نفسك" }
         return when (human.role) {
-            OfflineRole.SEER -> state.copy(log = state.log + "نتيجة الكشف: ${target.name} ${target.role.faction.arabicName()}.")
+            OfflineRole.SEER -> state.copy(humanNightActionUsed = true, log = state.log + "نتيجة الكشف: ${target.name} ${target.role.faction.arabicName()}.")
             OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> state.copy(
-                protectedPlayerId = target.id, log = state.log + "اخترت حماية ${target.name}."
+                protectedPlayerId = target.id, protectedPlayerIds = state.protectedPlayerIds + target.id, humanNightActionUsed = true, log = state.log + "اخترت حماية ${target.name}."
             )
             OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> state.copy(
                 nightTargetId = target.id,
-                nightVotes = state.nightVotes + (human.id to target.id),
+                nightVotes = state.nightVotes + (human.id to target.id), humanNightActionUsed = true,
                 log = state.log + "تم تسجيل اختيارك الليلي."
             )
             else -> error("هذا الدور لا يملك فعلاً ليلياً حالياً")
@@ -97,7 +100,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
                 }
                 OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> {
                     val target = alive.filterNot { it.id == bot.id }.randomOrNull(random)
-                    if (target != null) next = next.copy(protectedPlayerId = target.id)
+                    if (target != null) next = next.copy(protectedPlayerId = target.id, protectedPlayerIds = next.protectedPlayerIds + target.id)
                 }
                 else -> Unit
             }
@@ -115,8 +118,8 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         val wolfTarget = validNightVotes.values.groupingBy { it }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .firstOrNull()?.key ?: state.nightTargetId
-        val protected = state.protectedPlayerId
-        val victim = wolfTarget?.takeIf { it != protected }
+        val protected = state.protectedPlayerIds + listOfNotNull(state.protectedPlayerId)
+        val victim = wolfTarget?.takeIf { it !in protected }
         val players = state.players.map { if (it.id == victim) it.copy(isAlive = false) else it }
         val hunter = victim?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
         val winner = if (hunter != null) null else determineWinner(players)
@@ -124,7 +127,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
         return state.copy(players = players,
             phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
-            nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null,
+            nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null, protectedPlayerIds = emptySet(), humanNightActionUsed = false,
             votes = emptyMap(), pendingHunterId = hunter, winner = winner, log = log)
     }
 
@@ -164,14 +167,15 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         check(state.phase == OfflinePhase.VOTE && state.winner == null)
         val aliveIds = state.livingPlayers.map { it.id }.toSet()
         val validVotes = state.votes.filter { (voter, target) -> voter in aliveIds && target in aliveIds }
-        val eliminated = validVotes.values.groupingBy { it }.eachCount().entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .firstOrNull()?.key
+        val voteCounts = validVotes.values.groupingBy { it }.eachCount()
+        val highestVoteCount = voteCounts.values.maxOrNull()
+        val leaders = voteCounts.filterValues { it == highestVoteCount }.keys
+        val eliminated = leaders.singleOrNull()
         val players = state.players.map { if (it.id == eliminated) it.copy(isAlive = false) else it }
         val hunter = eliminated?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
         val winner = if (hunter != null) null else determineWinner(players)
         val log = state.log + (eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
-            ?: "انتهى التصويت دون إقصاء.")
+            ?: if (leaders.size > 1) "تعادل التصويت؛ لم يتم إقصاء أحد." else "انتهى التصويت دون إقصاء.")
         return state.copy(players = players, phase = if (winner == null) OfflinePhase.NIGHT else OfflinePhase.FINISHED,
             day = if (winner == null) state.day + 1 else state.day, votes = emptyMap(),
             pendingHunterId = hunter, winner = winner, log = log)
