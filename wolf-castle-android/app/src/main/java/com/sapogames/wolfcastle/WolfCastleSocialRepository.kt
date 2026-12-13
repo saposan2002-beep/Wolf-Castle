@@ -157,6 +157,21 @@ private data class MediumAskParams(
 private data class SessionIdParams(@SerialName("p_sid") val sessionId: String)
 
 @Serializable
+data class PendingRoleAction(
+    @SerialName("action_id") val actionId: Long,
+    val kind: String,
+    val candidates: List<String>? = null,
+    @SerialName("round_no") val roundNo: Int
+)
+
+@Serializable
+private data class ResolvePendingActionParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_action_id") val actionId: Long,
+    @SerialName("p_target") val targetId: String
+)
+
+@Serializable
 private data class PlayerIdParams(@SerialName("p_player_id") val playerId: String)
 
 @Serializable
@@ -263,6 +278,20 @@ class WolfCastleSocialRepository {
     suspend fun advancePhase(sessionId: String) {
         requireSignedIn()
         client.postgrest.rpc("advance_phase", SessionIdParams(sessionId))
+    }
+
+    suspend fun loadMyPendingActions(sessionId: String): List<PendingRoleAction> {
+        requireSignedIn()
+        return client.postgrest.rpc("get_my_pending_actions", SessionIdParams(sessionId))
+            .decodeList<PendingRoleAction>()
+    }
+
+    suspend fun resolvePendingAction(sessionId: String, actionId: Long, targetId: String) {
+        requireSignedIn()
+        client.postgrest.rpc(
+            "resolve_pending_action",
+            ResolvePendingActionParams(sessionId, actionId, targetId)
+        )
     }
 
     suspend fun loadGameSession(sessionId: String): GameSessionState {
