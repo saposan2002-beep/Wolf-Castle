@@ -14,7 +14,11 @@ data class PlayerProfile(
     val id: String,
     @SerialName("player_id") val playerId: String,
     @SerialName("display_name") val displayName: String,
-    @SerialName("avatar_emoji") val avatarEmoji: String = "😀"
+    @SerialName("avatar_emoji") val avatarEmoji: String = "😀",
+    val bio: String = "",
+    @SerialName("avatar_frame") val avatarFrame: String = "هالة بنفسجية",
+    @SerialName("cover_theme") val coverTheme: String = "قلعة الليل",
+    @SerialName("player_title") val playerTitle: String = "رحّالة جديد"
 )
 
 class WolfCastleAuthRepository {
@@ -52,12 +56,32 @@ class WolfCastleAuthRepository {
         }.decodeSingle<PlayerProfile>()
     }
 
-    suspend fun updateDisplayName(displayName: String): PlayerProfile {
-        require(displayName.trim().length in 2..24) { "يجب أن يتراوح اسم اللاعب بين حرفين و24 حرفاً." }
+    suspend fun updateProfile(
+        displayName: String,
+        bio: String,
+        avatarEmoji: String,
+        avatarFrame: String,
+        coverTheme: String,
+        playerTitle: String
+    ): PlayerProfile {
+        val cleanName = displayName.trim()
+        val cleanBio = bio.trim()
+        require(cleanName.length in 2..24) { "يجب أن يتراوح اسم اللاعب بين حرفين و24 حرفاً." }
+        require(cleanBio.length <= 90) { "النبذة يجب ألا تتجاوز 90 حرفاً." }
+        require(avatarEmoji in setOf("🐺", "🌙", "🦊", "🛡")) { "الأفاتار المختار غير مدعوم." }
+        require(avatarFrame in setOf("هالة بنفسجية", "إطار أزرق")) { "الإطار المختار غير مدعوم." }
+        require(coverTheme in setOf("قلعة الليل", "الغابة الضبابية")) { "الغلاف المختار غير مدعوم." }
+        require(playerTitle in setOf("رحّالة جديد", "حارس القلعة", "صيّاد الظلال")) { "اللقب المختار غير مدعوم." }
+
         val userId = client.auth.currentUserOrNull()?.id
             ?: error("انتهت جلسة الدخول. سجّل الدخول مجدداً.")
         client.from("profiles").update({
-            set("display_name", displayName.trim())
+            set("display_name", cleanName)
+            set("bio", cleanBio)
+            set("avatar_emoji", avatarEmoji)
+            set("avatar_frame", avatarFrame)
+            set("cover_theme", coverTheme)
+            set("player_title", playerTitle)
         }) {
             filter { eq("id", userId) }
         }
