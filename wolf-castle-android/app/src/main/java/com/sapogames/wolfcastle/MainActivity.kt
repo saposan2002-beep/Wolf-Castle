@@ -54,7 +54,7 @@ private val TextSecondary = Color(0xFFB0C0C7)
 private val Border = Color(0xFF5A5145)
 
 private enum class AuthPage { LOGIN, REGISTER, RECOVERY }
-private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE }
+private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE, OFFLINE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -366,10 +366,11 @@ private fun WolfCastleHome(
             }
 
             when (tab) {
-                HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it })
+                HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it }, { tab = HomeTab.OFFLINE })
                 HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
                 HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
                 HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
+                HomeTab.OFFLINE -> OfflineGameScreen(onBack = { tab = HomeTab.HOME }, playerName = profile?.displayName ?: "أنت")
             }
         }
         NavigationBar(containerColor = Color(0xFF172630), contentColor = TextPrimary) {
@@ -433,7 +434,7 @@ private fun WolfCastleIconShowcase() {
 }
 
 @Composable
-private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab: (HomeTab) -> Unit) {
+private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab: (HomeTab) -> Unit, openOffline: () -> Unit) {
     Text("مرحباً بك في عالم الذئاب", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     Text("اختر طريقك في هذه الليلة.", color = TextSecondary, fontSize = 12.sp)
     Spacer(Modifier.height(14.dp))
@@ -452,7 +453,7 @@ private fun HomeDashboard(message: String, setMessage: (String) -> Unit, openTab
             }
         }
         OutlinedButton(
-            onClick = { setMessage("اللعب الفردي غير متاح في هذه النسخة؛ اختر اللعب عبر الإنترنت للانضمام إلى اللاعبين.") },
+            onClick = { setMessage(""); openOffline() },
             modifier = Modifier.weight(1f).height(58.dp),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, Color(0xFF91A8B2))
