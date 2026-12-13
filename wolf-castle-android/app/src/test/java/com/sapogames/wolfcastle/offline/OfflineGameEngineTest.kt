@@ -147,6 +147,45 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun forgedWolfVoteAgainstPackMemberIsIgnoredDuringNightResolution() {
+        val engine = OfflineGameEngine(Random(20))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("w1", "ذئب 1", OfflineRole.WEREWOLF),
+                OfflinePlayer("w2", "ذئب 2", OfflineRole.WEREWOLF),
+                OfflinePlayer("v1", "قروي 1", OfflineRole.VILLAGER),
+                OfflinePlayer("v2", "قروي 2", OfflineRole.VILLAGER)
+            ),
+            nightVotes = mapOf("w1" to "w2", "w2" to "v1")
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertTrue("Votes targeting another pack member must be discarded",
+            resolved.livingPlayers.any { it.id == "v1" })
+        assertEquals(3, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+    }
+
+    @Test
+    fun forgedWolfVoteAgainstWhiteWolfIsIgnoredDuringNightResolution() {
+        val engine = OfflineGameEngine(Random(21))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            ),
+            nightVotes = mapOf("wolf" to "white")
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertEquals(3, resolved.livingPlayers.size)
+        assertEquals(OfflinePhase.DAY, resolved.phase)
+    }
+
+    @Test
     fun doctorProtectionPreventsWolfNightElimination() {
         val engine = OfflineGameEngine(Random(9))
         val state = OfflineGameState(
