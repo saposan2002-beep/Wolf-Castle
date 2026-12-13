@@ -14,7 +14,8 @@ data class PublicRoom(
     @SerialName("host_name") val hostName: String,
     @SerialName("member_count") val memberCount: Int,
     @SerialName("max_players") val maxPlayers: Int,
-    val status: String
+    val status: String,
+    @SerialName("is_locked") val isLocked: Boolean = false
 )
 
 @Serializable
