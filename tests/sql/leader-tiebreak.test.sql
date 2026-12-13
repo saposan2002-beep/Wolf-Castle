@@ -81,7 +81,10 @@ begin
   end;
   if not failed then raise exception 'leader must not select a target outside the tied candidates'; end if;
 
+  execute 'reset role';
   update public.pending_actions set candidates=null where id=action_id;
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
   failed:=false;
   begin
     perform public.resolve_leader_tiebreak(
@@ -91,6 +94,7 @@ begin
     failed:=position('الهدف ليس ضمن خيارات التعادل المسموحة' in sqlerrm)>0;
   end;
   if not failed then raise exception 'leader resolution must reject a missing candidate list'; end if;
+  execute 'reset role';
   update public.pending_actions
   set candidates=array['a2000000-0000-4000-8000-000000000002'::uuid,
                        'a3000000-0000-4000-8000-000000000003'::uuid]
