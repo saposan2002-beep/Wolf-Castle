@@ -397,3 +397,176 @@ begin
   );
 end;
 $function$;
+
+
+-- Serialize player actions against phase advancement.
+-- Without this row lock, a vote that read the old vote phase just before a
+-- deadline could insert after _advance moved the session to night, then call
+-- _advance(force=true) and accidentally resolve the new night immediately.
+CREATE OR REPLACE FUNCTION public.cast_vote(p_sid uuid, p_target uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare s public.game_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'غير مسموح'; end if;
+  select * into s from public.game_sessions where id=p_sid for update;
+  if not found or s.phase<>'vote' or now()>=s.phase_ends_at then raise exception 'ليس وقت التصويت'; end if;
+  if not exists(select 1 from public.session_players where session_id=p_sid and user_id=auth.uid() and alive) then raise exception 'غير مسموح'; end if;
+  if p_target=auth.uid() or not exists(select 1 from public.session_players where session_id=p_sid and user_id=p_target and alive) then raise exception 'هدف غير صالح'; end if;
+  if exists(select 1 from public.player_marks where session_id=p_sid and kind='lover' and user_id=auth.uid() and by_user=p_target) then
+    raise exception 'لا يمكنك التصويت ضد شريكك العاشق';
+  end if;
+  insert into public.game_votes(session_id,round_no,voter_id,target_id) values(p_sid,s.round_no,auth.uid(),p_target)
+  on conflict(session_id,round_no,voter_id) do update set target_id=excluded.target_id;
+  if (select count(*) from public.session_players where session_id=p_sid and alive) =
+     (select count(*) from public.game_votes where session_id=p_sid and round_no=s.round_no) then
+    perform public._advance(p_sid, true);
+  end if;
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.submit_night_action(p_sid uuid, p_target uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s public.game_sessions%rowtype;
+  rk text;
+  act text;
+  result jsonb := '{}'::jsonb;
+begin
+  if auth.uid() is null then raise exception 'غير مسموح'; end if;
+  select * into s from public.game_sessions where id=p_sid for update;
+  if not found or s.phase<>'night' or now()>=s.phase_ends_at then
+    raise exception 'ليس وقت الإجراءات الليلية';
+  end if;
+
+  if not exists(select 1 from public.session_players where session_id=p_sid and user_id=auth.uid() and alive) then
+    raise exception 'غير مسموح';
+  end if;
+  if not exists(select 1 from public.session_players where session_id=p_sid and user_id=p_target and alive) then
+    raise exception 'هدف غير صالح';
+  end if;
+
+  select role_key into rk
+  from public.private_player_roles
+  where session_id=p_sid and user_id=auth.uid();
+
+  act := case rk
+    when 'werewolf' then 'kill'
+    when 'seer' then 'inspect'
+    when 'doctor' then 'protect'
+    when 'bodyguard' then 'guard'
+    when 'priest' then 'bless'
+    when 'serial_killer' then 'serial_kill'
+    when 'guardian_angel' then 'angel_guard'
+  end;
+
+  if act is null then raise exception 'لا إجراء ليلي لدورك'; end if;
+
+  if act in ('kill','inspect','guard','angel_guard') and p_target=auth.uid() then
+    raise exception 'لا يمكنك استهداف نفسك';
+  end if;
+  if act='link' then
+    if s.round_no<>1 or exists(select 1 from public.night_actions where session_id=p_sid and round_no=1 and actor_id=auth.uid() and action='link') then
+      raise exception 'قدرة العاشق متاحة مرة واحدة في الليلة الأولى فقط';
+    end if;
+    if p_target=auth.uid() then raise exception 'اختر لاعباً آخر ليكون شريكك'; end if;
+  elsif act='angel_guard' then
+    if not exists(select 1 from public.private_player_roles where session_id=p_sid and user_id=auth.uid() and (role_payload->>'target')::uuid=p_target) then
+      raise exception 'يمكنك حماية الشخص المكلف به فقط';
+    end if;
+  end if;
+
+  if act='kill' then
+    if exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no and action='sleep') then
+      raise exception 'المستذئب في نوم سحري هذه الليلة ولا يستطيع الهجوم';
+    end if;
+    if exists(select 1 from public.private_player_roles where session_id=p_sid and user_id=p_target and role_key='werewolf') then
+      raise exception 'لا يمكنك استهداف مستذئب';
+    end if;
+  elsif act='protect' then
+    if exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no-1 and actor_id=auth.uid() and action='protect' and target_id=p_target) then
+      raise exception 'لا يمكنك علاج اللاعب نفسه ليلتين متتاليتين';
+    end if;
+  elsif act='guard' then
+    if exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no-1 and actor_id=auth.uid() and action='guard' and target_id=p_target) then
+      raise exception 'لا يمكنك حماية اللاعب نفسه ليلتين متتاليتين';
+    end if;
+  elsif act='inspect' then
+    if exists(select 1 from public.night_actions where session_id=p_sid and round_no=s.round_no and actor_id=auth.uid() and action='inspect') then
+      raise exception 'استخدمت قدرتك هذه الليلة';
+    end if;
+    result := jsonb_build_object('is_wolf', exists(
+      select 1 from public.private_player_roles
+      where session_id=p_sid and user_id=p_target and role_key in ('werewolf','white_wolf')
+    ));
+  elsif act='bless' then
+    if p_target=auth.uid() then raise exception 'لا يمكنك مباركة نفسك'; end if;
+    if coalesce((select (role_payload->>'blessing_used')::boolean
+                 from public.private_player_roles
+                 where session_id=p_sid and user_id=auth.uid()),false) then
+      raise exception 'استخدمت البركة المقدسة سابقاً';
+    end if;
+    update public.private_player_roles
+    set role_payload=jsonb_set(coalesce(role_payload,'{}'::jsonb),'{blessing_used}','true',true)
+    where session_id=p_sid and user_id=auth.uid();
+  elsif act='serial_kill' then
+    if p_target=auth.uid() then raise exception 'لا يمكنك استهداف نفسك'; end if;
+  end if;
+
+  if act='link' then
+    if exists(select 1 from public.player_marks where session_id=p_sid and kind='lover' and user_id in (auth.uid(),p_target)) then
+      raise exception 'أحد اللاعبين مرتبط بعلاقة عاشق مسبقاً';
+    end if;
+    insert into public.night_actions(session_id,round_no,actor_id,action,target_id,arg)
+    values(p_sid,s.round_no,auth.uid(),'link',auth.uid(),p_target::text);
+    insert into public.player_marks(session_id,user_id,kind,by_user,round_no)
+    values(p_sid,auth.uid(),'lover',p_target,s.round_no),(p_sid,p_target,'lover',auth.uid(),s.round_no);
+  else
+    insert into public.night_actions(session_id,round_no,actor_id,action,target_id)
+    values(p_sid,s.round_no,auth.uid(),act,p_target)
+    on conflict(session_id,round_no,actor_id,action) do update set target_id=excluded.target_id;
+  end if;
+
+  return result;
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.witch_action(p_sid uuid, p_potion text, p_target uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare s public.game_sessions%rowtype; r public.private_player_roles%rowtype;
+begin
+  if auth.uid() is null then raise exception 'غير مسموح'; end if;
+  select * into s from public.game_sessions where id=p_sid for update;
+  if not found or s.phase<>'night' or now()>=s.phase_ends_at then raise exception 'ليس وقت الإجراءات الليلية'; end if;
+  if not exists(select 1 from public.session_players where session_id=p_sid and user_id=auth.uid() and alive) then raise exception 'غير مسموح'; end if;
+  select * into r from public.private_player_roles where session_id=p_sid and user_id=auth.uid() for update;
+  if not found or r.role_key<>'witch' then raise exception 'هذه القدرة للساحرة فقط'; end if;
+  if p_potion='sleep' then
+    if coalesce((r.role_payload->>'sleep_used')::boolean,false) then raise exception 'استخدمتِ إكسير التنويم سابقاً'; end if;
+    insert into public.night_actions(session_id,round_no,actor_id,action,target_id) values(p_sid,s.round_no,auth.uid(),'sleep',auth.uid());
+    update public.private_player_roles set role_payload=jsonb_set(role_payload,'{sleep_used}','true') where session_id=p_sid and user_id=auth.uid();
+  elsif p_potion='poison' then
+    if coalesce((r.role_payload->>'poison_used')::boolean,false) then raise exception 'استخدمتِ جرعة السم سابقاً'; end if;
+    if p_target is null or not exists(select 1 from public.session_players where session_id=p_sid and user_id=p_target and alive) then raise exception 'هدف غير صالح'; end if;
+    insert into public.night_actions(session_id,round_no,actor_id,action,target_id) values(p_sid,s.round_no,auth.uid(),'poison',p_target);
+    update public.private_player_roles set role_payload=jsonb_set(role_payload,'{poison_used}','true') where session_id=p_sid and user_id=auth.uid();
+  else
+    raise exception 'جرعة غير معروفة';
+  end if;
+  select role_payload into r.role_payload from public.private_player_roles where session_id=p_sid and user_id=auth.uid();
+  return r.role_payload;
+end;
+$function$;
