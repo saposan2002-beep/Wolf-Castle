@@ -158,10 +158,10 @@ private data class SessionIdParams(@SerialName("p_sid") val sessionId: String)
 
 @Serializable
 data class PendingRoleAction(
-    @SerialName("action_id") val actionId: Long,
+    @SerialName("id") val actionId: Long,
     val kind: String,
     val candidates: List<String>? = null,
-    @SerialName("round_no") val roundNo: Int
+    @SerialName("round") val roundNo: Int
 )
 
 @Serializable
@@ -289,7 +289,9 @@ class WolfCastleSocialRepository {
 
     suspend fun loadMyPendingActions(sessionId: String): List<PendingRoleAction> {
         requireSignedIn()
-        return client.postgrest.rpc("get_my_pending_actions", SessionIdParams(sessionId))
+        // Use the already-deployed, owner-scoped RPC. It returns only unresolved
+        // actions belonging to auth.uid(); no direct SELECT on pending_actions.
+        return client.postgrest.rpc("my_pending_actions", SessionIdParams(sessionId))
             .decodeList<PendingRoleAction>()
     }
 
