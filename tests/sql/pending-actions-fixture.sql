@@ -271,3 +271,22 @@ insert into public.pending_actions(id,session_id,user_id,kind,candidates,round_n
  null,4,true,'2026-01-01 00:00:04+00'),
 (105,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','shot',
  null,4,false,'2026-01-01 00:00:05+00');
+
+-- Separate death-trigger scenarios used to verify the production _die logic.
+insert into public.game_sessions(id,phase,round_no) values
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','night',1),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','night',1);
+
+insert into public.session_players(session_id,user_id,alive) values
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','77777777-7777-4777-8777-777777777777',true),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','88888888-8888-4888-8888-888888888888',true),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','99999999-9999-4999-8999-999999999999',true),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-1111-4111-8111-111111111111',true),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-2222-4222-8222-222222222222',true);
+
+insert into public.private_player_roles(session_id,user_id,role_key) values
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','77777777-7777-4777-8777-777777777777','hunter'),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','88888888-8888-4888-8888-888888888888','avenger'),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-1111-4111-8111-111111111111','avenger'),
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-2222-4222-8222-222222222222','werewolf');
+
