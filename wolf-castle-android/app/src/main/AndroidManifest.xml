@@ -3,7 +3,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Wolf Castle"
+        android:label="قلعة الذئب"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
