@@ -1,9 +1,13 @@
 package com.sapogames.wolfcastle.offline
 
 import kotlin.random.Random
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class OfflinePhase { NIGHT, DAY, VOTE, FINISHED }
+@Serializable
 enum class OfflineFaction { VILLAGE, WOLVES, NEUTRAL }
+@Serializable
 enum class OfflineRole(val faction: OfflineFaction) {
     VILLAGER(OfflineFaction.VILLAGE), SEER(OfflineFaction.VILLAGE),
     DOCTOR(OfflineFaction.VILLAGE), BODYGUARD(OfflineFaction.VILLAGE),
@@ -11,11 +15,13 @@ enum class OfflineRole(val faction: OfflineFaction) {
     WHITE_WOLF(OfflineFaction.NEUTRAL)
 }
 
+@Serializable
 data class OfflinePlayer(
     val id: String, val name: String, val role: OfflineRole,
     val isHuman: Boolean = false, val isAlive: Boolean = true
 )
 
+@Serializable
 data class OfflineGameState(
     val players: List<OfflinePlayer>,
     val phase: OfflinePhase = OfflinePhase.NIGHT,
@@ -44,6 +50,8 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
             repeat(wolves) { add(OfflineRole.WEREWOLF) }
             add(OfflineRole.SEER)
             add(OfflineRole.DOCTOR)
+            if (count >= 8) add(OfflineRole.HUNTER)
+            if (count >= 10) add(OfflineRole.BODYGUARD)
             while (size < count) add(OfflineRole.VILLAGER)
         }.shuffled(random)
         val players = (listOf(humanName) + botNames).mapIndexed { index, name ->
@@ -185,9 +193,9 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
 
     private fun determineWinner(players: List<OfflinePlayer>): OfflineFaction? {
         val alive = players.filter { it.isAlive }
-        val wolves = alive.count { it.role == OfflineRole.WEREWOLF || it.role == OfflineRole.WHITE_WOLF }
+        val wolves = alive.count { it.role == OfflineRole.WEREWOLF }
         val village = alive.count { it.role.faction == OfflineFaction.VILLAGE }
-        return when { wolves == 0 -> OfflineFaction.VILLAGE; wolves >= village -> OfflineFaction.WOLVES; else -> null }
+        return when { wolves == 0 -> OfflineFaction.VILLAGE; village == 0 && alive.any { it.role == OfflineRole.WHITE_WOLF } -> OfflineFaction.NEUTRAL; wolves >= village -> OfflineFaction.WOLVES; else -> null }
     }
 }
 
