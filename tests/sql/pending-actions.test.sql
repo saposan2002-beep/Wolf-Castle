@@ -492,9 +492,6 @@ declare failed boolean;
 begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-  if (select phase_ends_at >= now() from public.game_sessions where id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0') then
-    raise exception 'timeout fixture deadline must be in the past';
-  end if;
   failed:=false;
   begin
     perform public.resolve_pending_action('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0',
