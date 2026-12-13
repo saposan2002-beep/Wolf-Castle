@@ -21,6 +21,7 @@ data class OfflineGameState(
     val phase: OfflinePhase = OfflinePhase.NIGHT,
     val day: Int = 1,
     val nightTargetId: String? = null,
+    val nightVotes: Map<String, String> = emptyMap(),
     val protectedPlayerId: String? = null,
     val votes: Map<String, String> = emptyMap(),
     val log: List<String> = emptyList(),
@@ -62,34 +63,58 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
                 protectedPlayerId = target.id, log = state.log + "اخترت حماية ${target.name}."
             )
             OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> state.copy(
-                nightTargetId = target.id, log = state.log + "تم تسجيل اختيارك الليلي."
+                nightTargetId = target.id,
+                nightVotes = state.nightVotes + (human.id to target.id),
+                log = state.log + "تم تسجيل اختيارك الليلي."
             )
             else -> error("هذا الدور لا يملك فعلاً ليلياً حالياً")
         }
     }
 
+    /** Let every living bot perform its private night decision before resolving the night. */
+    fun runBotNightActions(state: OfflineGameState): OfflineGameState {
+        check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        val alive = state.livingPlayers
+        var next = state
+        alive.filter { !it.isHuman }.forEach { bot ->
+            when (bot.role) {
+                OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF -> {
+                    val target = alive.filter { candidate ->
+                        candidate.id != bot.id &&
+                            candidate.role != OfflineRole.WEREWOLF &&
+                            candidate.role != OfflineRole.WHITE_WOLF
+                    }.randomOrNull(random)
+                    if (target != null) next = next.copy(nightVotes = next.nightVotes + (bot.id to target.id))
+                }
+                OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> {
+                    val target = alive.filterNot { it.id == bot.id }.randomOrNull(random)
+                    if (target != null) next = next.copy(protectedPlayerId = target.id)
+                }
+                else -> Unit
+            }
+        }
+        return next
+    }
+
     fun resolveNight(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
         val alive = state.livingPlayers
-        val livingWolves = alive.filter { it.role == OfflineRole.WEREWOLF }
-        val wolfTarget = if (state.human?.role == OfflineRole.WEREWOLF && state.human?.isAlive == true) {
-            state.nightTargetId
-        } else {
-            livingWolves.filterNot { it.isHuman }.randomOrNull(random)?.let { wolf ->
-                alive.filterNot { it.id == wolf.id }.randomOrNull(random)?.id
-            }
+        val validNightVotes = state.nightVotes.filter { (actor, target) ->
+            alive.any { it.id == actor && (it.role == OfflineRole.WEREWOLF || it.role == OfflineRole.WHITE_WOLF) } &&
+                alive.any { it.id == target }
         }
-        val protected = state.protectedPlayerId ?: alive.filter { it.role == OfflineRole.DOCTOR }
-            .randomOrNull(random)?.let { doctor ->
-                alive.filterNot { it.id == doctor.id }.randomOrNull(random)?.id
-            }
+        val wolfTarget = validNightVotes.values.groupingBy { it }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .firstOrNull()?.key ?: state.nightTargetId
+        val protected = state.protectedPlayerId
         val victim = wolfTarget?.takeIf { it != protected }
         val players = state.players.map { if (it.id == victim) it.copy(isAlive = false) else it }
         val winner = determineWinner(players)
         val log = if (victim == null) state.log + "لم يخرج أحد خلال الليل."
             else state.log + "${state.players.first { it.id == victim }.name} خرج خلال الليل."
         return state.copy(players = players, phase = if (winner == null) OfflinePhase.DAY else OfflinePhase.FINISHED,
-            nightTargetId = null, protectedPlayerId = null, votes = emptyMap(), winner = winner, log = log)
+            nightTargetId = null, nightVotes = emptyMap(), protectedPlayerId = null,
+            votes = emptyMap(), winner = winner, log = log)
     }
 
     fun beginVoting(state: OfflineGameState): OfflineGameState {
@@ -102,6 +127,26 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         require(state.livingPlayers.any { it.id == voterId }) { "المصوّت غير حي أو غير موجود" }
         require(state.livingPlayers.any { it.id == targetId }) { "الهدف غير صالح" }
         return state.copy(votes = state.votes + (voterId to targetId))
+    }
+
+    /** Bots cast one vote each; dead bots never vote and cannot target dead players. */
+    fun runBotVotes(state: OfflineGameState): OfflineGameState {
+        check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        var next = state
+        val living = state.livingPlayers
+        living.filter { !it.isHuman }.forEach { bot ->
+            val candidates = living.filterNot { it.id == bot.id }
+            if (candidates.isNotEmpty()) {
+                val target = if (bot.role == OfflineRole.WEREWOLF || bot.role == OfflineRole.WHITE_WOLF) {
+                    candidates.filter { it.role.faction == OfflineFaction.VILLAGE }.ifEmpty { candidates }.random(random)
+                } else {
+                    candidates.filter { it.role == OfflineRole.WEREWOLF }.randomOrNull(random)
+                        ?: candidates.random(random)
+                }
+                next = next.copy(votes = next.votes + (bot.id to target.id))
+            }
+        }
+        return next
     }
 
     fun resolveVote(state: OfflineGameState): OfflineGameState {
