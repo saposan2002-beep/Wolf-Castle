@@ -35,14 +35,14 @@ fun WolfCastleIcon(icon: WolfIcon, modifier: Modifier = Modifier) {
         }
         when (icon) {
             WolfIcon.CASTLE -> {
-                shape(listOf(14f to 82f, 14f to 35f, 27f to 35f, 27f to 23f, 38f to 35f, 38f to 82f), gold, close = true)
-                shape(listOf(62f to 82f, 62f to 35f, 73f to 23f, 73f to 35f, 86f to 35f, 86f to 82f), gold, close = true)
-                shape(listOf(38f to 82f, 38f to 52f, 50f to 39f, 62f to 52f, 62f to 82f), silver, close = true)
+                shape(listOf(14f to 82f, 14f to 35f, 27f to 35f, 27f to 23f, 38f to 35f, 38f to 82f), gold, closePath = true)
+                shape(listOf(62f to 82f, 62f to 35f, 73f to 23f, 73f to 35f, 86f to 35f, 86f to 82f), gold, closePath = true)
+                shape(listOf(38f to 82f, 38f to 52f, 50f to 39f, 62f to 52f, 62f to 82f), silver, closePath = true)
                 line(50f, 63f, 50f, 82f, blue, 4f)
                 line(20f, 49f, 32f, 49f, blue, 3f); line(68f, 49f, 80f, 49f, blue, 3f)
             }
             WolfIcon.WOLVES -> {
-                shape(listOf(17f to 39f, 12f to 13f, 36f to 27f, 50f to 22f, 64f to 27f, 88f to 13f, 83f to 39f, 78f to 65f, 50f to 88f, 22f to 65f), silver, close = true)
+                shape(listOf(17f to 39f, 12f to 13f, 36f to 27f, 50f to 22f, 64f to 27f, 88f to 13f, 83f to 39f, 78f to 65f, 50f to 88f, 22f to 65f), silver, closePath = true)
                 line(31f, 49f, 40f, 49f, gold, 6f); line(60f, 49f, 69f, 49f, gold, 6f)
                 shape(listOf(42f to 64f, 50f to 69f, 58f to 64f), gold, 4f)
             }
@@ -52,10 +52,10 @@ fun WolfCastleIcon(icon: WolfIcon, modifier: Modifier = Modifier) {
                 drawCircle(blue, 2.5f * scale, point(87f, 40f))
             }
             WolfIcon.FOREST -> {
-                shape(listOf(18f to 73f, 34f to 40f, 50f to 73f), blue, close = true)
-                shape(listOf(42f to 73f, 61f to 26f, 80f to 73f), gold, close = true)
-                shape(listOf(8f to 86f, 22f to 58f, 36f to 86f), silver, close = true)
-                shape(listOf(65f to 86f, 80f to 53f, 95f to 86f), blue, close = true)
+                shape(listOf(18f to 73f, 34f to 40f, 50f to 73f), blue, closePath = true)
+                shape(listOf(42f to 73f, 61f to 26f, 80f to 73f), gold, closePath = true)
+                shape(listOf(8f to 86f, 22f to 58f, 36f to 86f), silver, closePath = true)
+                shape(listOf(65f to 86f, 80f to 53f, 95f to 86f), blue, closePath = true)
                 line(50f, 73f, 50f, 91f, gold, 4f); line(61f, 73f, 61f, 91f, gold, 4f)
             }
             WolfIcon.SHIELD -> {
