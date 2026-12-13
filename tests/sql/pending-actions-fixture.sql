@@ -875,3 +875,11 @@ values('cdcdcdcd-cdcd-4cdc-8dcd-cdcdcdcdcdcd',1,
        '12121212-1212-4121-8121-121212121212',
        '34343434-3434-4343-8343-343434343434','kill');
 
+-- Host-only room configuration and game-start authorization fixtures.
+insert into public.rooms(id,host_id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
+values('90909090-9090-4909-8909-909090909090',
+       '10101010-1010-4101-8101-101010101010','waiting',90,25,45,'none');
+insert into public.room_members(room_id,user_id) values
+('90909090-9090-4909-8909-909090909090','10101010-1010-4101-8101-101010101010'),
+('90909090-9090-4909-8909-909090909090','20202020-2020-4202-8202-202020202020');
+
