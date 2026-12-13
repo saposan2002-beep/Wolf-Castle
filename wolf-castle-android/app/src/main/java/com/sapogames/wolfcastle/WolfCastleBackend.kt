@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
  * never place a service-role or secret key in this Android application.
  */
 object WolfCastleBackend {
-    val authSuccessEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val authSuccessEvents = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
     val client by lazy {
         createSupabaseClient(
