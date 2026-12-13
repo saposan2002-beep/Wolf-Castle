@@ -994,3 +994,18 @@ insert into public.room_members(room_id,user_id,seat_no,is_ready) values
 insert into public.room_setup(room_id,random_mode,counts)
 values('70707070-7070-4707-8707-707070707070',true,'{"werewolf":2,"seer":1}'::jsonb);
 
+
+
+-- Minimal signatures so the isolated CI schema can apply the production action-lock migration.
+-- The migration replaces these stubs with the real RPC implementations.
+create or replace function public.cast_vote(p_sid uuid, p_target uuid)
+returns void language plpgsql security definer set search_path=public
+as $$ begin return; end $$;
+
+create or replace function public.submit_night_action(p_sid uuid, p_target uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$ begin return '{}'::jsonb; end $$;
+
+create or replace function public.witch_action(p_sid uuid, p_potion text, p_target uuid default null)
+returns jsonb language plpgsql security definer set search_path=public
+as $$ begin return '{}'::jsonb; end $$;
