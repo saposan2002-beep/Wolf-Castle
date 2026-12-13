@@ -1202,6 +1202,7 @@ private fun GameSessionScreen(
     var gameEvents by remember(sessionId) { mutableStateOf<List<GameEventRow>>(emptyList()) }
     var playerProfiles by remember(sessionId) { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
     var myRole by remember(sessionId) { mutableStateOf<String?>(null) }
+    var myRoleTargetId by remember(sessionId) { mutableStateOf<String?>(null) }
     var notice by remember(sessionId) { mutableStateOf("جارٍ تحميل حالة المباراة...") }
     var voteBusy by remember(sessionId) { mutableStateOf(false) }
     var votedTarget by remember(sessionId) { mutableStateOf<String?>(null) }
@@ -1257,6 +1258,7 @@ private fun GameSessionScreen(
             playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
             val roleData = repository.loadMyRole(sessionId)
             myRole = roleData?.get("role")?.toString()?.trim('"')
+            myRoleTargetId = roleData?.get("target")?.toString()?.trim('"')
             notice = ""
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -1400,6 +1402,12 @@ private fun GameSessionScreen(
                 Column(Modifier.padding(14.dp)) {
                     Text("دورك السري", color = TextSecondary, fontSize = 11.sp)
                     Text(roleLabels[myRole] ?: "دور خاص", color = Color(0xFFE7D6B8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (myRole == "guardian_angel" && myRoleTargetId != null) {
+                        Text(
+                            "الشخص المكلف بحمايته: " + (playerProfiles[myRoleTargetId]?.displayName ?: "اللاعب المحدد"),
+                            color = Color(0xFFFFD38A), fontSize = 11.sp
+                        )
+                    }
                     Text("هذه المعلومة خاصة بك ولا تُعرض لبقية اللاعبين.", color = TextSecondary, fontSize = 10.sp)
                 }
             }
@@ -1485,9 +1493,11 @@ private fun GameSessionScreen(
                             "bodyguard" -> "احمِ"
                             "priest" -> "بارك"
                             "serial_killer" -> "اقتل"
+                            "guardian_angel" -> "احمِ الشخص المكلف بحمايته"
                             else -> null
                         }
-                        if (phase == "night" && nightActionLabel != null && player.alive && !isMe) {
+                        if (phase == "night" && nightActionLabel != null && player.alive && !isMe &&
+                            (myRole != "guardian_angel" || player.userId == myRoleTargetId)) {
                             TextButton(
                                 enabled = !nightBusy,
                                 onClick = {
