@@ -85,7 +85,12 @@ internal fun PendingRoleActionsPanel(
             actions.forEach { action ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (action.kind == "shot") "طلقة الصياد الأخيرة" else "ثأر المنتقم",
+                    when (action.kind) {
+                        "shot" -> "طلقة الصياد الأخيرة"
+                        "revenge" -> "ثأر المنتقم"
+                        "tiebreak" -> "حسم تعادل التصويت — القائد"
+                        else -> "إجراء خاص"
+                    },
                     color = Color.White
                 )
                 val allowed = action.candidates?.toSet()
@@ -100,8 +105,18 @@ internal fun PendingRoleActionsPanel(
                             busyActionId = action.actionId
                             scope.launch {
                                 try {
-                                    repository.resolvePendingAction(sessionId, action.actionId, target.userId)
-                                    onResult("تم تنفيذ الإجراء الأخير على ${profiles[target.userId]?.displayName ?: "اللاعب"}.")
+                                    if (action.kind == "tiebreak") {
+                                        repository.resolveLeaderTiebreak(sessionId, action.actionId, target.userId)
+                                    } else {
+                                        repository.resolvePendingAction(sessionId, action.actionId, target.userId)
+                                    }
+                                    onResult(
+                                        if (action.kind == "tiebreak") {
+                                            "حسمت التعادل باختيار ${profiles[target.userId]?.displayName ?: "اللاعب"}."
+                                        } else {
+                                            "تم تنفيذ الإجراء الأخير على ${profiles[target.userId]?.displayName ?: "اللاعب"}."
+                                        }
+                                    )
                                     actions = actions.filterNot { it.actionId == action.actionId }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
