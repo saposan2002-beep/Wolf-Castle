@@ -42,7 +42,7 @@ internal fun PendingRoleActionsPanel(
         }
     }
 
-    if (actions.isEmpty()) return
+    if (phase == "finished" || actions.isEmpty()) return
 
     val me = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
     val aliveTargets = players.filter { it.alive && it.userId != me }
