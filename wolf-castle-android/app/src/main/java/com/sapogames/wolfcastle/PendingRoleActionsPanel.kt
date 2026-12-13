@@ -103,6 +103,8 @@ internal fun PendingRoleActionsPanel(
                                     repository.resolvePendingAction(sessionId, action.actionId, target.userId)
                                     onResult("تم تنفيذ الإجراء الأخير على ${profiles[target.userId]?.displayName ?: "اللاعب"}.")
                                     actions = actions.filterNot { it.actionId == action.actionId }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
                                 } catch (error: Exception) {
                                     onResult(error.message?.take(180) ?: "تعذر تنفيذ الإجراء.")
                                 } finally {
