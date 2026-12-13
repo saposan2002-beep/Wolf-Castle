@@ -66,6 +66,9 @@ private data class JoinRoomParams(
 private data class RoomIdParams(@SerialName("p_room_id") val roomId: String)
 
 @Serializable
+private data class RoomHostRow(@SerialName("host_id") val hostId: String)
+
+@Serializable
 data class RoomMemberRow(
     @SerialName("user_id") val userId: String,
     @SerialName("seat_no") val seatNo: Int? = null,
@@ -223,6 +226,18 @@ class WolfCastleSocialRepository {
         return client.from("room_members").select {
             filter { eq("room_id", roomId) }
         }.decodeList<RoomMemberRow>().sortedBy { it.seatNo ?: Int.MAX_VALUE }
+    }
+
+    /**
+     * Read the authoritative room owner from rooms.host_id.
+     * Seat numbers are presentation/order data and may change when the host leaves.
+     */
+    suspend fun isRoomHost(roomId: String): Boolean {
+        val userId = requireSignedIn()
+        val visibleRoom = client.from("rooms").select {
+            filter { eq("id", roomId) }
+        }.decodeList<RoomHostRow>().firstOrNull()
+        return visibleRoom?.hostId == userId
     }
 
     suspend fun loadRoomSetup(roomId: String): JsonObject {
