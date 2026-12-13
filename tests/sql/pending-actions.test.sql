@@ -427,4 +427,137 @@ end
 $random_owner_start$;
 
 reset role;
+
+-- Pending shot/revenge windows expire, reject late clicks, and resume the saved phase once.
+insert into public.game_sessions(id,room_id,phase,round_no,phase_ends_at,next_phase) values
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','night',1,now()-interval '1 second','day'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()-interval '1 second','night'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','vote',1,now()+interval '1 minute','night');
+
+insert into public.session_players(session_id,user_id,alive) values
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','11111111-1111-4111-8111-111111111111',false),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','22222222-2222-4222-8222-222222222222',false),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','33333333-3333-4333-8333-333333333333',true),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','44444444-4444-4444-8444-444444444444',true),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','55555555-5555-4555-8555-555555555555',true),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','66666666-6666-4666-8666-666666666666',true),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','11111111-1111-4111-8111-111111111111',false),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','22222222-2222-4222-8222-222222222222',false),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','33333333-3333-4333-8333-333333333333',true),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','44444444-4444-4444-8444-444444444444',true),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','55555555-5555-4555-8555-555555555555',true),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','66666666-6666-4666-8666-666666666666',true),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','11111111-1111-4111-8111-111111111111',false),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','22222222-2222-4222-8222-222222222222',false),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','33333333-3333-4333-8333-333333333333',true),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','44444444-4444-4444-8444-444444444444',true),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','55555555-5555-4555-8555-555555555555',true),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','66666666-6666-4666-8666-666666666666',true);
+
+insert into public.private_player_roles(session_id,user_id,role_key) values
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','11111111-1111-4111-8111-111111111111','hunter'),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','22222222-2222-4222-8222-222222222222','avenger'),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','33333333-3333-4333-8333-333333333333','werewolf'),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','44444444-4444-4444-8444-444444444444','villager'),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','55555555-5555-4555-8555-555555555555','villager'),
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','66666666-6666-4666-8666-666666666666','villager'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','11111111-1111-4111-8111-111111111111','hunter'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','22222222-2222-4222-8222-222222222222','avenger'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','33333333-3333-4333-8333-333333333333','werewolf'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','44444444-4444-4444-8444-444444444444','villager'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','55555555-5555-4555-8555-555555555555','villager'),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','66666666-6666-4666-8666-666666666666','villager'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','11111111-1111-4111-8111-111111111111','hunter'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','22222222-2222-4222-8222-222222222222','avenger'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','33333333-3333-4333-8333-333333333333','werewolf'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','44444444-4444-4444-8444-444444444444','villager'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','55555555-5555-4555-8555-555555555555','villager'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','66666666-6666-4666-8666-666666666666','villager');
+
+insert into public.pending_actions(session_id,user_id,kind,candidates,round_no) values
+('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','11111111-1111-4111-8111-111111111111','shot',
+ array['44444444-4444-4444-8444-444444444444'::uuid],1),
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','22222222-2222-4222-8222-222222222222','revenge',
+ array['44444444-4444-4444-8444-444444444444'::uuid],1),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','11111111-1111-4111-8111-111111111111','shot',
+ array['44444444-4444-4444-8444-444444444444'::uuid],1);
+
+insert into public.game_events(session_id,round_no,kind,message) values
+('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1',1,'vote','تم حسم التصويت مسبقاً.'),
+('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2',1,'vote','تم حسم التصويت مسبقاً.');
+
+-- A late click must be rejected; then the expired night action is cleared and day resumes.
+do $timeout_night$
+declare failed boolean;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  failed:=false;
+  begin
+    perform public.resolve_pending_action('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0',
+      (select id from public.pending_actions where session_id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0' and not resolved),
+      '44444444-4444-4444-8444-444444444444');
+  exception when others then
+    failed:=position('انتهت مهلة الإجراء الخاص' in sqlerrm)>0;
+  end;
+  if not failed then raise exception 'late hunter action must be rejected'; end if;
+end
+$timeout_night$;
+
+reset role;
+do $timeout_night_resume$
+begin
+  perform public._advance('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0',false);
+  if (select phase from public.game_sessions where id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0')<>'day' then
+    raise exception 'expired night action must resume the day phase';
+  end if;
+  if exists(select 1 from public.pending_actions where session_id='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0' and not resolved) then
+    raise exception 'expired night action must be marked resolved';
+  end if;
+end
+$timeout_night_resume$;
+
+-- A timed-out vote-phase revenge must resume to the next night without replaying the vote.
+do $timeout_vote_resume$
+begin
+  perform public._advance('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1',false);
+  if (select phase from public.game_sessions where id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1')<>'night'
+     or (select round_no from public.game_sessions where id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1')<>2 then
+    raise exception 'expired vote-phase action must advance to the next night';
+  end if;
+  if (select count(*) from public.game_events where session_id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1' and kind='vote')<>1 then
+    raise exception 'vote resolution must not replay after a pending action timeout';
+  end if;
+  if exists(select 1 from public.pending_actions where session_id='f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1' and not resolved) then
+    raise exception 'vote-phase pending action should be expired';
+  end if;
+end
+$timeout_vote_resume$;
+
+-- A manually answered vote-phase action must also resume without re-running the vote.
+do $resolved_vote_resume$
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  perform public.resolve_pending_action(
+    'f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2',
+    (select id from public.pending_actions where session_id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2' and not resolved),
+    '44444444-4444-4444-8444-444444444444'
+  );
+end
+$resolved_vote_resume$;
+
+reset role;
+do $resolved_vote_assert$
+begin
+  if (select phase from public.game_sessions where id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2')<>'night'
+     or (select round_no from public.game_sessions where id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2')<>2 then
+    raise exception 'resolved vote-phase action must advance to next night';
+  end if;
+  if (select count(*) from public.game_events where session_id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2' and kind='vote')<>1 then
+    raise exception 'vote resolution must not replay after manual pending action resolution';
+  end if;
+end
+$resolved_vote_assert$;
+
 select 'pending action SQL tests passed' as result;
