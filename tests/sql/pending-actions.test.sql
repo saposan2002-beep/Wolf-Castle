@@ -105,7 +105,7 @@ begin
             and user_id='33333333-3333-4333-8333-333333333333' and alive) then
     raise exception 'hunter target should be dead';
   end if;
-  if (select advance_calls from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>0 then
+  if (select phase from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>'day' then
     raise exception 'phase advanced while avenger action remained unresolved';
   end if;
 end $$;
@@ -126,8 +126,8 @@ begin
             and user_id='44444444-4444-4444-8444-444444444444' and alive) then
     raise exception 'avenger target should be dead';
   end if;
-  if (select advance_calls from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>1 then
-    raise exception 'phase should advance exactly once after all pending actions resolve';
+  if (select phase from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>'vote' then
+    raise exception 'production phase engine should advance day to vote after all pending actions resolve';
   end if;
 end $$;
 
@@ -192,6 +192,53 @@ begin
     raise exception 'immediate avenger retaliation must not create a pending action';
   end if;
 end $death_test$;
+
+
+
+-- Run both post-death actions through the real resolver and production phase engine.
+do $engine_test$
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','77777777-7777-4777-8777-777777777777',true);
+  perform public.resolve_pending_action('dddddddd-dddd-4ddd-8ddd-dddddddddddd',201,
+    'aaaaaaaa-1111-4111-8111-111111111111');
+end
+$engine_test$;
+
+reset role;
+do $
+begin
+  if (select phase from public.game_sessions where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')<>'night' then
+    raise exception 'real engine advanced before the avenger action was resolved';
+  end if;
+  if exists(select 1 from public.session_players
+    where session_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+      and user_id='aaaaaaaa-1111-4111-8111-111111111111' and alive) then
+    raise exception 'real engine did not apply hunter shot';
+  end if;
+end $;
+
+do $engine_test$
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','88888888-8888-4888-8888-888888888888',true);
+  perform public.resolve_pending_action('dddddddd-dddd-4ddd-8ddd-dddddddddddd',202,
+    'bbbbbbbb-2222-4222-8222-222222222222');
+end
+$engine_test$;
+
+reset role;
+do $
+begin
+  if (select phase from public.game_sessions where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')<>'day' then
+    raise exception 'production engine did not resume night-to-day after the final pending action';
+  end if;
+  if exists(select 1 from public.session_players
+    where session_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+      and user_id='bbbbbbbb-2222-4222-8222-222222222222' and alive) then
+    raise exception 'real engine did not apply avenger revenge';
+  end if;
+end $;
 
 reset role;
 select 'pending action SQL tests passed' as result;
