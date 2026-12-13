@@ -5,7 +5,6 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'content-type, x-voice-sync-secret',
 }
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -34,7 +33,8 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const livekitUrl = (Deno.env.get('LIVEKIT_URL') ?? '').trim().replace(/\/+$/, '')
+  const rawLivekitUrl = (Deno.env.get('LIVEKIT_URL') ?? '').trim().replace(/\/+$/, '')
+  const livekitHost = rawLivekitUrl.replace(/^wss?:\/\//i, '').replace(/^https?:\/\//i, '')
   const livekitKey = (Deno.env.get('LIVEKIT_API_KEY') ?? '').trim()
   const livekitSecret = (Deno.env.get('LIVEKIT_API_SECRET') ?? '').trim()
 
@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  let sessionId = ''
 
   try {
     const suppliedSecret = req.headers.get('x-voice-sync-secret') ?? ''
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
     }
 
     const payload = await req.json()
-    const sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
+    sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
     const requestedOutboxId = Number(payload?.outbox_id)
     if (!sessionId) return json({ error: 'session_id_required' }, 400)
 
@@ -73,22 +74,17 @@ Deno.serve(async (req) => {
     if (pendingError) throw pendingError
     if (!pending?.length) return json({ ok: true, processed: 0, already_drained: true })
 
-    if (!livekitUrl || !livekitKey || !livekitSecret) {
+    if (!livekitHost || !livekitKey || !livekitSecret) {
       throw new Error('LiveKit server configuration is missing')
     }
 
-    const roomService = new RoomServiceClient(
-      livekitUrl.startsWith('http') ? livekitUrl : `https://${livekitUrl}`,
-      livekitKey,
-      livekitSecret,
-    )
-
+    const roomService = new RoomServiceClient(`https://${livekitHost}`, livekitKey, livekitSecret)
     let synchronized = false
     let finalPhase = ''
     let finalParticipantCount = 0
 
-    // Re-read after applying permissions. If the phase or alive set changed during
-    // the LiveKit API calls, repeat using the newest database state before acking.
+    // A concurrent phase/death update can race with LiveKit's HTTP API. Re-read
+    // state after applying permissions and repeat until the applied snapshot is current.
     for (let attempt = 0; attempt < 4; attempt++) {
       const [{ data: session, error: sessionError }, { data: players, error: playersError }] =
         await Promise.all([
@@ -163,29 +159,23 @@ Deno.serve(async (req) => {
     const message = String((error as Error)?.message ?? error)
     console.error('voice-permission-sync failed:', message)
 
-    try {
-      const payload = await req.clone().json()
-      const sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
-      if (sessionId) {
-        const { data: pending } = await admin
-          .from('voice_permission_outbox')
-          .select('id, attempts')
-          .eq('session_id', sessionId)
-          .is('processed_at', null)
-          .limit(100)
+    if (sessionId) {
+      const { data: pending } = await admin
+        .from('voice_permission_outbox')
+        .select('id, attempts')
+        .eq('session_id', sessionId)
+        .is('processed_at', null)
+        .limit(100)
 
-        if (pending?.length) {
-          await admin
-            .from('voice_permission_outbox')
-            .update({
-              attempts: 1,
-              last_error: message.slice(0, 1000),
-            })
-            .in('id', pending.map((event) => event.id))
-        }
+      for (const event of pending ?? []) {
+        await admin
+          .from('voice_permission_outbox')
+          .update({
+            attempts: (event.attempts ?? 0) + 1,
+            last_error: message.slice(0, 1000),
+          })
+          .eq('id', event.id)
       }
-    } catch {
-      // Preserve the original error response; failed diagnostics must not hide it.
     }
 
     return json({ error: 'voice_sync_failed', message }, 500)
