@@ -1,0 +1,51 @@
+name: Isolated pending-action SQL tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - design/foundation-system
+    paths:
+      - supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
+      - tests/sql/**
+      - .github/workflows/pending-actions-sql.yml
+
+permissions:
+  contents: read
+
+jobs:
+  pending-actions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wolfcastle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wolfcastle_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: wolfcastle_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create isolated fixture schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions-fixture.sql
+      - name: Apply the real pending-actions migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
+      - name: Run authorization and hunter/avenger assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions.test.sql
