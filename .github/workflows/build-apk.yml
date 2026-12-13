@@ -1,3 +1,4 @@
+
 name: Build Wolf Castle APK
 
 on:
@@ -5,6 +6,7 @@ on:
   push:
     paths:
       - .github/workflows/build-apk.yml
+      - wolvesville-voice-integration-v0.1.2-github-actions.zip
 
 permissions:
   contents: read
@@ -12,6 +14,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
       - uses: actions/checkout@v7
 
@@ -21,12 +25,30 @@ jobs:
       - name: Fix missing import and apply Wolf Castle name
         working-directory: work/android-voice-client
         run: |
+          set -euo pipefail
+
           KT=app/src/main/java/com/wolvesville/voice/MainActivity.kt
-          sed -i '/^import io.livekit.android.events.RoomEvent$/a import io.livekit.android.events.collect' "$KT"
-          sed -i 's/"WOLVESVILLE"/"WOLF CASTLE"/' "$KT"
-          sed -i 's/android:label="Wolvesville Voice"/android:label="Wolf Castle"/' app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "com.wolvesville.voice"/applicationId = "com.wolfcastle.app"/' app/build.gradle.kts
-          grep -q '^import io.livekit.android.events.collect$' "$KT"
+          MANIFEST=app/src/main/AndroidManifest.xml
+          GRADLE=app/build.gradle.kts
+          IMPORT='import io.livekit.android.events.collect'
+
+          test -f "$KT"
+          test -f "$MANIFEST"
+          test -f "$GRADLE"
+
+          if ! grep -qxF "$IMPORT" "$KT"; then
+            grep -q '^package ' "$KT"
+            sed -i "/^package /a $IMPORT" "$KT"
+          fi
+
+          sed -i 's/"WOLVESVILLE"/"WOLF CASTLE"/g' "$KT"
+          sed -i 's/android:label="Wolvesville Voice"/android:label="Wolf Castle"/' "$MANIFEST"
+          sed -i 's/applicationId = "com.wolvesville.voice"/applicationId = "com.wolfcastle.app"/' "$GRADLE"
+
+          grep -qxF "$IMPORT" "$KT"
+          grep -qF '"WOLF CASTLE"' "$KT"
+          grep -qF 'android:label="Wolf Castle"' "$MANIFEST"
+          grep -qF 'applicationId = "com.wolfcastle.app"' "$GRADLE"
 
       - uses: actions/setup-java@v6
         with:
@@ -35,18 +57,18 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
-- name: Install SDK packages
-  run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
       - name: Build debug APK
         working-directory: work/android-voice-client
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wolf-castle-debug-apk
           path: work/android-voice-client/app/build/outputs/apk/debug/app-debug.apk
