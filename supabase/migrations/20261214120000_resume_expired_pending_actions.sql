@@ -312,7 +312,7 @@ begin
     return;
   end if;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.resolve_pending_action(p_sid uuid, p_action_id bigint, p_target uuid)
@@ -396,5 +396,4 @@ begin
     end
   );
 end;
-$function$
-
+$function$;
