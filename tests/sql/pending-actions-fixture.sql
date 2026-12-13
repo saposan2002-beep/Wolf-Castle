@@ -949,3 +949,28 @@ insert into public.room_members(room_id,user_id,seat_no,is_ready) values
 insert into public.room_setup(room_id,random_mode,counts)
 values('80808080-8080-4808-8808-808080808080',false,'{"werewolf":1}'::jsonb);
 
+-- Random-mode room with one implemented optional role.
+insert into public.role_catalog(key,faction,name_ar,max_count,auto_fill,implemented,sort)
+values('seer','village','العراف',1,false,true,10)
+on conflict(key) do update set faction=excluded.faction,name_ar=excluded.name_ar,
+ max_count=excluded.max_count,auto_fill=excluded.auto_fill,implemented=excluded.implemented,sort=excluded.sort;
+insert into public.rooms(id,host_id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
+values('70707070-7070-4707-8707-707070707070',
+       '71717171-7171-4717-8717-717171717171','waiting',90,25,45,'none');
+insert into public.profiles(id,display_name) values
+('71717171-7171-4717-8717-717171717171','Random Host'),
+('72727272-7272-4727-8727-727272727272','Random 2'),
+('73737373-7373-4737-8737-737373737373','Random 3'),
+('74747474-7474-4747-8747-747474747474','Random 4'),
+('75757575-7575-4757-8757-757575757575','Random 5'),
+('76767676-7676-4767-8767-767676767676','Random 6');
+insert into public.room_members(room_id,user_id,seat_no,is_ready) values
+('70707070-7070-4707-8707-707070707070','71717171-7171-4717-8717-717171717171',1,true),
+('70707070-7070-4707-8707-707070707070','72727272-7272-4727-8727-727272727272',2,true),
+('70707070-7070-4707-8707-707070707070','73737373-7373-4737-8737-737373737373',3,true),
+('70707070-7070-4707-8707-707070707070','74747474-7474-4747-8747-747474747474',4,true),
+('70707070-7070-4707-8707-707070707070','75757575-7575-4757-8757-757575757575',5,true),
+('70707070-7070-4707-8707-707070707070','76767676-7676-4767-8767-767676767676',6,true);
+insert into public.room_setup(room_id,random_mode,counts)
+values('70707070-7070-4707-8707-707070707070',true,'{"werewolf":2,"seer":1}'::jsonb);
+
