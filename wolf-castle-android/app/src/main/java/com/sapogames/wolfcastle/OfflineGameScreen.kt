@@ -8,6 +8,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,7 +24,22 @@ import com.sapogames.wolfcastle.offline.*
 @Composable
 internal fun OfflineGameScreen(onBack: () -> Unit, playerName: String = "أنت") {
     val engine = remember { OfflineGameEngine() }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("wolf_castle_offline", Context.MODE_PRIVATE) }
+    val json = remember { Json { ignoreUnknownKeys = true } }
+    var restored by remember { mutableStateOf(false) }
     var game by remember { mutableStateOf<OfflineGameState?>(null) }
+    LaunchedEffect(Unit) {
+        val saved = prefs.getString("game_state", null)
+        game = saved?.let { runCatching { json.decodeFromString<OfflineGameState>(it) }.getOrNull() }
+        restored = true
+    }
+    LaunchedEffect(game, restored) {
+        if (restored) {
+            if (game == null) prefs.edit().remove("game_state").apply()
+            else prefs.edit().putString("game_state", json.encodeToString(game)).apply()
+        }
+    }
     var botCount by remember { mutableIntStateOf(7) }
     var notice by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Color(0xFF131E26)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -48,6 +68,13 @@ internal fun OfflineGameScreen(onBack: () -> Unit, playerName: String = "أنت"
         } else {
             val s = game!!
             val human = s.human
+            LaunchedEffect(s.pendingHunterId) {
+                val pending = s.pendingHunterId
+                if (pending != null && pending != human?.id) {
+                    val target = s.livingPlayers.filter { it.id != pending }.randomOrNull()
+                    if (target != null) runCatching { game = engine.resolveHunterShot(s, target.id) }
+                }
+            }
             Text("اليوم " + s.day + " · " + phaseTitle(s.phase), color = Color(0xFFE7D6B8), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("دورك: " + (human?.role?.let { roleTitle(it) } ?: "غير معروف") + "    الأحياء: " + s.livingPlayers.size + "/" + s.players.size, color = Color.White)
             if (s.phase == OfflinePhase.FINISHED) {
@@ -58,8 +85,8 @@ internal fun OfflineGameScreen(onBack: () -> Unit, playerName: String = "أنت"
                     null -> "انتهت المباراة"
                 }, color = Color(0xFFE7D6B8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = { game = null; notice = "" }, modifier = Modifier.fillMaxWidth()) { Text("مباراة جديدة") }
-            } else if (s.pendingHunterId != null) {
-                Text("الصياد خرج! اختر لاعباً ليأخذه معه.", color = Color(0xFFFFD38A))
+            } else if (s.pendingHunterId == human?.id) {
+                Text("أنت الصياد! اختر لاعباً ليأخذه معك.", color = Color(0xFFFFD38A))
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     items(s.livingPlayers.filter { it.id != s.pendingHunterId }, key = { it.id }) { p ->
                         PlayerActionRow(p.name, "إطلاق", true) {
@@ -67,7 +94,7 @@ internal fun OfflineGameScreen(onBack: () -> Unit, playerName: String = "أنت"
                         }
                     }
                 }
-            } else when (s.phase) {
+            } else if (s.pendingHunterId == null) when (s.phase) {
                 OfflinePhase.NIGHT -> {
                     Text("الليل: اختر هدفك إذا كان دورك يملك قدرة ليلية.", color = Color(0xFFB0C0C7), fontSize = 12.sp)
                     if (human?.isAlive == true && human.role in listOf(OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD, OfflineRole.WEREWOLF, OfflineRole.WHITE_WOLF)) {
