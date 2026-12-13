@@ -1,0 +1,52 @@
+name: Build Wolf Castle APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/build-apk.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: unzip -q wolvesville-voice-integration-v0.1.2-github-actions.zip -d work
+
+      - name: Fix missing import and apply Wolf Castle name
+        working-directory: work/android-voice-client
+        run: |
+          KT=app/src/main/java/com/wolvesville/voice/MainActivity.kt
+          sed -i '/^import io.livekit.android.events.RoomEvent$/a import io.livekit.android.events.collect' "$KT"
+          sed -i 's/"WOLVESVILLE"/"WOLF CASTLE"/' "$KT"
+          sed -i 's/android:label="Wolvesville Voice"/android:label="Wolf Castle"/' app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "com.wolvesville.voice"/applicationId = "com.wolfcastle.app"/' app/build.gradle.kts
+          grep -q '^import io.livekit.android.events.collect$' "$KT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: work/android-voice-client
+        run: gradle --no-daemon :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wolf-castle-debug-apk
+          path: work/android-voice-client/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
