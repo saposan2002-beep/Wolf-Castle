@@ -219,6 +219,68 @@ class OfflineGameEngineTest {
 
 
     @Test
+    fun humanWolfCannotTargetAnotherRegularWolf() {
+        val engine = OfflineGameEngine(Random(16))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("human", "أنا", OfflineRole.WEREWOLF, isHuman = true),
+                OfflinePlayer("wolf", "ذئب آخر", OfflineRole.WEREWOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            )
+        )
+
+        var rejected = false
+        try {
+            engine.submitHumanNightAction(state, "wolf")
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+
+        assertTrue("A regular wolf must not target a pack member", rejected)
+        assertFalse(state.humanNightActionUsed)
+        assertTrue(state.nightVotes.isEmpty())
+    }
+
+    @Test
+    fun humanWolfCannotTargetWhiteWolf() {
+        val engine = OfflineGameEngine(Random(17))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("human", "أنا", OfflineRole.WEREWOLF, isHuman = true),
+                OfflinePlayer("white", "الذئب الأبيض", OfflineRole.WHITE_WOLF),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            )
+        )
+
+        var rejected = false
+        try {
+            engine.submitHumanNightAction(state, "white")
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+
+        assertTrue("A regular wolf must not target the independent white wolf", rejected)
+        assertFalse(state.humanNightActionUsed)
+        assertTrue(state.nightVotes.isEmpty())
+    }
+
+    @Test
+    fun humanWolfCanTargetVillager() {
+        val engine = OfflineGameEngine(Random(18))
+        val state = OfflineGameState(
+            players = listOf(
+                OfflinePlayer("human", "أنا", OfflineRole.WEREWOLF, isHuman = true),
+                OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER)
+            )
+        )
+
+        val acted = engine.submitHumanNightAction(state, "villager")
+
+        assertTrue(acted.humanNightActionUsed)
+        assertEquals("villager", acted.nightVotes["human"])
+    }
+
+    @Test
     fun whiteWolfCannotSubmitRegularPackNightAction() {
         val engine = OfflineGameEngine(Random(13))
         val state = OfflineGameState(
