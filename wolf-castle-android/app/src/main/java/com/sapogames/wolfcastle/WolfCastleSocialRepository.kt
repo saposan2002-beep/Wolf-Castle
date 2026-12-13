@@ -167,9 +167,9 @@ class WolfCastleSocialRepository {
         }.decodeList<SessionPlayerRow>().sortedBy { it.seatNo }
     }
 
-    suspend fun loadMyRole(sessionId: String): JsonObject? {
+    suspend fun loadMyRole(sessionId: String): JsonObject {
         requireSignedIn()
-        return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonObject?>()
+        return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonObject>()
     }
 
     suspend fun castVote(sessionId: String, targetId: String) {
