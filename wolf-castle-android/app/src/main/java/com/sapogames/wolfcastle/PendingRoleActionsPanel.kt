@@ -1,0 +1,96 @@
+package com.sapogames.wolfcastle
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun PendingRoleActionsPanel(
+    sessionId: String,
+    phase: String,
+    players: List<SessionPlayerRow>,
+    profiles: Map<String, SocialPlayer>,
+    onResult: (String) -> Unit
+) {
+    val repository = remember { WolfCastleSocialRepository() }
+    val scope = rememberCoroutineScope()
+    var actions by remember(sessionId) { mutableStateOf<List<PendingRoleAction>>(emptyList()) }
+    var busyActionId by remember(sessionId) { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(sessionId, phase) {
+        while (phase != "finished") {
+            runCatching { repository.loadMyPendingActions(sessionId) }
+                .onSuccess { actions = it }
+            delay(2500)
+        }
+    }
+
+    if (actions.isEmpty()) return
+
+    val me = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
+    val aliveTargets = players.filter { it.alive && it.userId != me }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFF3A3030),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text("إجراء أخير مطلوب", color = Color(0xFFFFD38A))
+            Text(
+                "اختر هدف الإجراء حتى تتمكن المباراة من المتابعة.",
+                color = Color(0xFFD5E0E4)
+            )
+            actions.forEach { action ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (action.kind == "shot") "طلقة الصياد الأخيرة" else "ثأر المنتقم",
+                    color = Color.White
+                )
+                val allowed = action.candidates?.toSet()
+                val targets = aliveTargets.filter { allowed == null || it.userId in allowed }
+                if (targets.isEmpty()) {
+                    Text("لا يوجد هدف صالح حالياً؛ أعد المحاولة بعد تحديث اللاعبين.", color = Color(0xFFFFD38A))
+                }
+                targets.forEach { target ->
+                    TextButton(
+                        enabled = busyActionId == null,
+                        onClick = {
+                            busyActionId = action.actionId
+                            scope.launch {
+                                try {
+                                    repository.resolvePendingAction(sessionId, action.actionId, target.userId)
+                                    onResult("تم تنفيذ الإجراء الأخير على ${profiles[target.userId]?.displayName ?: "اللاعب"}.")
+                                    actions = actions.filterNot { it.actionId == action.actionId }
+                                } catch (error: Exception) {
+                                    onResult(error.message?.take(180) ?: "تعذر تنفيذ الإجراء.")
+                                } finally {
+                                    busyActionId = null
+                                }
+                            }
+                        }
+                    ) {
+                        Text("استهداف ${profiles[target.userId]?.displayName ?: "لاعب"}", color = Color(0xFFE7D6B8))
+                    }
+                }
+            }
+        }
+    }
+}
