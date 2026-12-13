@@ -831,8 +831,8 @@ grant execute on function public.resolve_pending_action(uuid,bigint,uuid) to aut
 
 insert into public.rooms(id,status,discussion_seconds,voting_seconds,night_seconds,tie_rule)
 values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','playing',120,30,60,'none');
-insert into public.game_sessions(id,room_id,phase) values
-('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','day');
+insert into public.game_sessions(id,room_id,phase,phase_ends_at) values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','day',now()+interval '1 hour');
 insert into public.session_players(session_id,user_id,alive) values
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111',false), -- hunter
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222',false), -- avenger
