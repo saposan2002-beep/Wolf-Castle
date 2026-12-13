@@ -48,6 +48,7 @@ fun GameReactionPanel(
 ) {
     val scope = rememberCoroutineScope()
     var sendReaction by remember(sessionId) { mutableStateOf<(String) -> Unit>({}) }
+    var realtimeReady by remember(sessionId) { mutableStateOf(false) }
     var recentReactions by remember(sessionId) { mutableStateOf<List<String>>(emptyList()) }
     var connectionMessage by remember(sessionId) { mutableStateOf("جارٍ الاتصال بالتفاعلات...") }
 
@@ -62,6 +63,7 @@ fun GameReactionPanel(
             client.realtime.connect()
             channel.subscribe(blockUntilSubscribed = true)
             connectionMessage = "التفاعلات المباشرة متصلة"
+            realtimeReady = true
             sendReaction = { emoji ->
                 scope.launch {
                     runCatching {
@@ -80,7 +82,7 @@ fun GameReactionPanel(
 
             incoming.collect { payload ->
                 val emoji = payload["emoji"]?.jsonPrimitive?.contentOrNull
-                if (emoji in GameReactionChoices) {
+                if (emoji != null && emoji in GameReactionChoices) {
                     recentReactions = (listOf(emoji!!) + recentReactions).take(10)
                 }
             }
@@ -89,6 +91,7 @@ fun GameReactionPanel(
                 (error.message?.take(90) ?: "تعذر الاتصال")
         } finally {
             sendReaction = {}
+            realtimeReady = false
             runCatching { client.realtime.removeChannel(channel) }
         }
     }
@@ -109,7 +112,7 @@ fun GameReactionPanel(
                 GameReactionChoices.forEach { emoji ->
                     OutlinedButton(
                         onClick = { sendReaction(emoji) },
-                        enabled = sendReaction !== NO_OP_REACTION,
+                        enabled = realtimeReady,
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -128,4 +131,3 @@ fun GameReactionPanel(
     }
 }
 
-private val NO_OP_REACTION: (String) -> Unit = {}
