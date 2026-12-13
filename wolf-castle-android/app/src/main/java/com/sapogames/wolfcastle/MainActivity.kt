@@ -1528,7 +1528,8 @@ private fun GameSessionScreen(
                             "guardian_angel" -> "احمِ الشخص المكلف بحمايته"
                             else -> null
                         }
-                        if (phase == "night" && nightActionLabel != null && player.alive && !isMe &&
+                        if (phase == "night" && nightActionLabel != null && player.alive &&
+                            (!isMe || myRole == "doctor") &&
                             (myRole != "guardian_angel" || player.userId == myRoleTargetId)) {
                             TextButton(
                                 enabled = !nightBusy,
