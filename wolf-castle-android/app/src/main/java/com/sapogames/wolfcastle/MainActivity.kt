@@ -1444,6 +1444,7 @@ private fun GameSessionScreen(
                 GameDiscussionVoiceControls(
                     sessionId = sessionId,
                     phase = phase,
+                    isAlive = roster.firstOrNull { it.userId == myUserId }?.alive == true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
