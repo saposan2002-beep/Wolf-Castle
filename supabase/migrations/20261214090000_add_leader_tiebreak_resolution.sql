@@ -80,7 +80,7 @@ begin
   end if;
 
   if not public._alive(p_sid, auth.uid())
-     or public._rk(p_sid, auth.uid()) <> 'leader' then
+     or public._rk(p_sid, auth.uid()) is distinct from 'leader' then
     raise exception 'هذه القدرة للقائد الحي فقط';
   end if;
 
