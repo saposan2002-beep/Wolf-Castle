@@ -1,5 +1,5 @@
 name: Isolated pending-action SQL tests
-# Includes production phase-resume and natural hunter-avenger death-chain coverage.
+# Includes production phase-resume, natural death-chain, and host-only setup coverage.
 
 on:
   workflow_dispatch:
