@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.awaitCancellation
 import io.github.jan.supabase.realtime.postgres.PostgresAction
 import kotlinx.coroutines.flow.merge
 
