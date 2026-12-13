@@ -1023,13 +1023,26 @@ private fun GameSessionScreen(
     onExit: () -> Unit
 ) {
     val repository = remember { WolfCastleSocialRepository() }
+    val scope = rememberCoroutineScope()
+    val myUserId = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
     var game by remember(sessionId) { mutableStateOf<GameSessionState?>(null) }
+    var roster by remember(sessionId) { mutableStateOf<List<SessionPlayerRow>>(emptyList()) }
+    var playerProfiles by remember(sessionId) { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
+    var myRole by remember(sessionId) { mutableStateOf<String?>(null) }
     var notice by remember(sessionId) { mutableStateOf("جارٍ تحميل حالة المباراة...") }
+    var voteBusy by remember(sessionId) { mutableStateOf(false) }
+    var votedTarget by remember(sessionId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sessionId) {
         while (true) {
             try {
-                game = repository.loadGameSession(sessionId)
+                val freshGame = repository.loadGameSession(sessionId)
+                game = freshGame
+                val freshRoster = repository.loadSessionPlayers(sessionId)
+                roster = freshRoster
+                playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
+                val roleData = repository.loadMyRole(sessionId)
+                myRole = roleData?.get("role")?.toString()?.trim('"')
                 notice = ""
             } catch (e: Exception) {
                 notice = userFacingError(e)
@@ -1046,6 +1059,14 @@ private fun GameSessionScreen(
         "finished" -> "انتهت المباراة"
         else -> "جارٍ تجهيز المباراة"
     }
+    val roleLabels = mapOf(
+        "werewolf" to "مستذئب", "seer" to "العراف", "doctor" to "الطبيب",
+        "witch" to "الساحرة", "priest" to "الكاهن", "serial_killer" to "القاتل المتسلسل",
+        "bodyguard" to "الحارس الشخصي", "guardian_angel" to "الملاك الحارس",
+        "little_girl" to "الفتاة الصغيرة", "cupid" to "كيوبيد",
+        "medium" to "الوسيط", "white_wolf" to "الذئب الأبيض", "arsonist" to "مشعل الحرائق",
+        "villager" to "قروي"
+    )
 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -1076,15 +1097,91 @@ private fun GameSessionScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "يتم تحديث مرحلة المباراة تلقائياً كل 4 ثوانٍ.",
-                    color = TextSecondary,
-                    fontSize = 10.sp,
-                    textAlign = TextAlign.Center
-                )
             }
         }
+
+        if (myRole != null) {
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF263640),
+                border = BorderStroke(1.dp, Color(0xFFB98545).copy(alpha = .7f))
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("دورك السري", color = TextSecondary, fontSize = 11.sp)
+                    Text(roleLabels[myRole] ?: "دور خاص", color = Color(0xFFE7D6B8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("هذه المعلومة خاصة بك ولا تُعرض لبقية اللاعبين.", color = TextSecondary, fontSize = 10.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = Surface800,
+            border = BorderStroke(1.dp, Border)
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text("لاعبو المباراة", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("${roster.count { it.alive }} ناجون من أصل ${roster.size}", color = TextSecondary, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                roster.forEach { player ->
+                    val profile = playerProfiles[player.userId]
+                    val isMe = player.userId == myUserId
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(profile?.avatarEmoji ?: "🐺", fontSize = 22.sp)
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                (profile?.displayName ?: "لاعب") + if (isMe) " (أنت)" else "",
+                                color = if (player.alive) TextPrimary else TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "المقعد ${player.seatNo} · " + if (player.alive) "على قيد الحياة" else "خرج من المباراة",
+                                color = TextSecondary,
+                                fontSize = 10.sp
+                            )
+                        }
+                        if (phase == "vote" && player.alive && !isMe && votedTarget == null) {
+                            TextButton(
+                                enabled = !voteBusy,
+                                onClick = {
+                                    voteBusy = true
+                                    notice = ""
+                                    scope.launch {
+                                        try {
+                                            repository.castVote(sessionId, player.userId)
+                                            votedTarget = player.userId
+                                            notice = "تم تسجيل صوتك."
+                                        } catch (e: Exception) {
+                                            notice = userFacingError(e)
+                                        } finally {
+                                            voteBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text("صوّت", color = Color(0xFFE7D6B8), fontSize = 11.sp) }
+                        }
+                    }
+                    if (player != roster.lastOrNull()) Divider(color = Border.copy(alpha = .45f))
+                }
+                if (phase == "vote" && votedTarget != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("تم تسجيل اختيارك. يمكنك تغيير التصويت باختيار لاعب آخر إذا سمحت الجولة.", color = Color(0xFFB7D4C1), fontSize = 11.sp)
+                }
+                if (roster.isEmpty()) {
+                    Text("لم تصل قائمة اللاعبين بعد.", color = TextSecondary, fontSize = 11.sp)
+                }
+            }
+        }
+
         Spacer(Modifier.height(18.dp))
         OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
             Text("العودة إلى الغرفة", color = TextPrimary)
