@@ -1,6 +1,7 @@
 package com.sapogames.wolfcastle
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -54,6 +55,7 @@ private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE }
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WolfCastleBackend.handleAuthIntent(intent)
         setContent {
             CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Night950, surface = Surface800)) {
@@ -62,6 +64,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        WolfCastleBackend.handleAuthIntent(intent)
+    }
 }
 
 @Composable
@@ -69,6 +77,19 @@ private fun WolfCastleApp() {
     var inPreview by remember { mutableStateOf(false) }
     var signedInProfile by remember { mutableStateOf<PlayerProfile?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val authRepository = WolfCastleAuthRepository()
+        runCatching { authRepository.loadMyProfile() }
+            .onSuccess { signedInProfile = it }
+        launch {
+            WolfCastleBackend.authSuccessEvents.collect {
+                delay(250)
+                runCatching { authRepository.loadMyProfile() }
+                    .onSuccess { signedInProfile = it }
+            }
+        }
+    }
 
     when {
         signedInProfile != null -> WolfCastleHome(
@@ -237,6 +258,35 @@ private fun WolfCastleAuth(
                                 },
                                 fontSize = 15.sp, fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+
+                    if (page != AuthPage.RECOVERY) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    isLoading = true
+                                    notice = ""
+                                    try {
+                                        WolfCastleAuthRepository().signInWithGoogle()
+                                        notice = "أكمل تسجيل الدخول في صفحة Google، وسيعود التطبيق تلقائياً بعد نجاح التحقق."
+                                    } catch (error: Exception) {
+                                        notice = error.message?.take(220) ?: "تعذر بدء تسجيل الدخول بواسطة Google."
+                                    } finally {
+                                        isLoading = false
+                                    }
+                                }
+                            },
+                            enabled = !isLoading,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            border = BorderStroke(1.dp, Border.copy(alpha = .8f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+                        ) {
+                            Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("المتابعة بواسطة Google", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
