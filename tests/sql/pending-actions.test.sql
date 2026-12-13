@@ -53,8 +53,7 @@ end $$;
 
 reset role;
 
--- Clear unrelated pending rows only after proving the RPC hides tiebreak
--- and after exercising the "living action owner" rejection below.
+-- Verify that a living owner, another member, and an out-of-list target are rejected.
 do $$
 declare failed boolean;
 begin
@@ -68,7 +67,6 @@ begin
   end;
   if not failed then raise exception 'living action owner should be rejected'; end if;
 
-  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
   failed:=false;
   begin
     perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',101,
@@ -88,16 +86,21 @@ begin
 end $$;
 
 reset role;
+-- Mark the unrelated tiebreak and the deliberately invalid live-owner test row resolved.
 update public.pending_actions set resolved=true where id in (102,105);
 
+-- Hunter resolves while avenger remains pending.
 do $$
-declare
-  failed boolean;
 begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',101,
     '33333333-3333-4333-8333-333333333333');
+end $$;
+
+reset role;
+do $$
+begin
   if exists(select 1 from public.session_players where session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
             and user_id='33333333-3333-4333-8333-333333333333' and alive) then
     raise exception 'hunter target should be dead';
@@ -105,10 +108,20 @@ begin
   if (select advance_calls from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>0 then
     raise exception 'phase advanced while avenger action remained unresolved';
   end if;
+end $$;
 
+-- Avenger resolves the last pending action; the phase should advance once.
+do $$
+begin
+  execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',103,
     '44444444-4444-4444-8444-444444444444');
+end $$;
+
+reset role;
+do $$
+begin
   if exists(select 1 from public.session_players where session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
             and user_id='44444444-4444-4444-8444-444444444444' and alive) then
     raise exception 'avenger target should be dead';
@@ -116,7 +129,14 @@ begin
   if (select advance_calls from public.game_sessions where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>1 then
     raise exception 'phase should advance exactly once after all pending actions resolve';
   end if;
+end $$;
 
+-- Resolved actions cannot be executed a second time.
+do $$
+declare failed boolean;
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   failed:=false;
   begin
     perform public.resolve_pending_action('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',101,
