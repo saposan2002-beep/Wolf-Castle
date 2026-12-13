@@ -285,15 +285,17 @@ private fun WolfCastleHome(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF263640).copy(alpha = .55f),
-                border = BorderStroke(1.dp, Color(0xFF718995).copy(alpha = .45f))
-            ) {
-                Text("هذه معاينة تصميمية ببيانات تجريبية؛ لا توجد غرف أو أصدقاء متصلون فعلياً بعد.", modifier = Modifier.padding(12.dp), color = Color(0xFFD5E0E4), fontSize = 11.sp, textAlign = TextAlign.Center)
+            if (profile == null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF263640).copy(alpha = .55f),
+                    border = BorderStroke(1.dp, Color(0xFF718995).copy(alpha = .45f))
+                ) {
+                    Text("أنت الآن في وضع المعاينة؛ سجّل الدخول لاستخدام حسابك والغرف والأصدقاء.", modifier = Modifier.padding(12.dp), color = Color(0xFFD5E0E4), fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(20.dp))
             }
-            Spacer(Modifier.height(20.dp))
 
             when (tab) {
                 HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it })
@@ -599,7 +601,9 @@ private fun ProfilePreview(
     var playerName by remember(initialProfile?.id, initialProfile?.displayName) { mutableStateOf(initialProfile?.displayName ?: "لاعب جديد") }
     var bio by remember(initialProfile?.id, initialProfile?.bio) { mutableStateOf(initialProfile?.bio ?: "أهلاً بك في عالمي!") }
     var avatarEmoji by remember(initialProfile?.id, initialProfile?.avatarEmoji) { mutableStateOf(initialProfile?.avatarEmoji ?: "🐺") }
-    var selectedFrame by remember(initialProfile?.id, initialProfile?.avatarFrame) { mutableStateOf(initialProfile?.avatarFrame ?: "هالة بنفسجية") }
+    var selectedFrame by remember(initialProfile?.id, initialProfile?.avatarFrame) {
+        mutableStateOf(if (initialProfile?.avatarFrame == "إطار أزرق") "إطار فضي" else "هالة قمرية")
+    }
     var selectedCover by remember(initialProfile?.id, initialProfile?.coverTheme) { mutableStateOf(initialProfile?.coverTheme ?: "قلعة الليل") }
     var selectedTitle by remember(initialProfile?.id, initialProfile?.playerTitle) { mutableStateOf(initialProfile?.playerTitle ?: "رحّالة جديد") }
     var status by remember { mutableStateOf("") }
@@ -623,7 +627,7 @@ private fun ProfilePreview(
             }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(modifier = Modifier.size(76.dp), shape = RoundedCornerShape(25.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(2.dp, if (selectedFrame == "هالة بنفسجية") Violet else Blue)) {
+                Surface(modifier = Modifier.size(76.dp), shape = RoundedCornerShape(25.dp), color = Violet.copy(alpha = .2f), border = BorderStroke(2.dp, if (selectedFrame == "هالة قمرية") Violet else Blue)) {
                     Box(contentAlignment = Alignment.Center) { Text(avatarEmoji, color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.width(13.dp))
@@ -675,7 +679,7 @@ private fun ProfilePreview(
     Spacer(Modifier.height(16.dp))
     ProfileChoiceSection("الصورة الرمزية", listOf("😀", "🐺", "🌙", "🦊", "🛡"), avatarEmoji) { avatarEmoji = it; status = "تم تغيير الصورة الرمزية." }
     Spacer(Modifier.height(13.dp))
-    ProfileChoiceSection("إطار الصورة", listOf("هالة بنفسجية", "إطار أزرق"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
+    ProfileChoiceSection("إطار الصورة", listOf("هالة قمرية", "إطار فضي"), selectedFrame) { selectedFrame = it; status = "تم تغيير الإطار." }
     Spacer(Modifier.height(13.dp))
     ProfileChoiceSection("غلاف الملف", listOf("قلعة الليل", "الغابة الضبابية"), selectedCover) { selectedCover = it; status = "تم تغيير الغلاف." }
     Spacer(Modifier.height(13.dp))
@@ -689,7 +693,8 @@ private fun ProfilePreview(
                 scope.launch {
                     status = "جارٍ حفظ الملف الشخصي..."
                     try {
-                        val updated = WolfCastleAuthRepository().updateProfile(playerName, bio, avatarEmoji, selectedFrame, selectedCover, selectedTitle)
+                        val storedFrame = if (selectedFrame == "إطار فضي") "إطار أزرق" else "هالة بنفسجية"
+                        val updated = WolfCastleAuthRepository().updateProfile(playerName, bio, avatarEmoji, storedFrame, selectedCover, selectedTitle)
                         onProfileUpdated(updated)
                         status = "تم حفظ بيانات ملفك الشخصي في حسابك."
                     } catch (error: Exception) {
