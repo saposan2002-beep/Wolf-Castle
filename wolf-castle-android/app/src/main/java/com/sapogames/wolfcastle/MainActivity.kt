@@ -296,7 +296,7 @@ private fun WolfCastleHome(
             NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("ملفي", fontSize = 10.sp) })
         }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-            Text("العودة إلى شاشة الدخول التجريبية", color = TextSecondary, fontSize = 11.sp)
+            Text(if (profile == null) "العودة إلى شاشة الدخول التجريبية" else "تسجيل الخروج", color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
