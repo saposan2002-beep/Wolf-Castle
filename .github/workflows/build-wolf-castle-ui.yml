@@ -37,10 +37,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run offline game unit tests
-        working-directory: wolf-castle-android
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
-
+      # Offline tests are intentionally isolated in offline-tests.yml while
+      # Offline development is paused. They must not block Online APK builds.
       - name: Build Wolf Castle UI
         working-directory: wolf-castle-android
         run: gradle --no-daemon --stacktrace :app:assembleDebug
