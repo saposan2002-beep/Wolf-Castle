@@ -27,12 +27,12 @@ jobs:
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/java/com/wolvesville/voice/MainActivity.kt
+          test -f gradle.properties
 
-      - name: Fix missing LiveKit import and apply Wolf Castle name
+      - name: Apply Wolf Castle identity
         working-directory: android-voice-client
         run: |
           set -euo pipefail
-
           KT=app/src/main/java/com/wolvesville/voice/MainActivity.kt
           MANIFEST=app/src/main/AndroidManifest.xml
           GRADLE=app/build.gradle.kts
