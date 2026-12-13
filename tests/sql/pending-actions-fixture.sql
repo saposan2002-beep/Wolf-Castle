@@ -1009,3 +1009,61 @@ as $$ begin return '{}'::jsonb; end $$;
 create or replace function public.witch_action(p_sid uuid, p_potion text, p_target uuid default null)
 returns jsonb language plpgsql security definer set search_path=public
 as $$ begin return '{}'::jsonb; end $$;
+
+
+-- Mock Supabase Vault and pg_net for isolated SQL regression tests.
+-- Production uses the real Supabase-managed extensions.
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
+END
+$roles$;
+
+CREATE SCHEMA IF NOT EXISTS vault;
+CREATE TABLE IF NOT EXISTS vault.decrypted_secrets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text UNIQUE,
+  decrypted_secret text NOT NULL
+);
+CREATE OR REPLACE FUNCTION vault.create_secret(p_secret text, p_name text DEFAULT NULL, p_description text DEFAULT NULL)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+DECLARE created_id uuid;
+BEGIN
+  INSERT INTO vault.decrypted_secrets(name,decrypted_secret)
+  VALUES(p_name,p_secret)
+  ON CONFLICT(name) DO UPDATE SET decrypted_secret=excluded.decrypted_secret
+  RETURNING id INTO created_id;
+  RETURN created_id;
+END;
+$$;
+
+CREATE SCHEMA IF NOT EXISTS net;
+CREATE TABLE IF NOT EXISTS net.http_requests (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  url text NOT NULL,
+  body jsonb NOT NULL,
+  headers jsonb NOT NULL,
+  timeout_milliseconds integer NOT NULL
+);
+CREATE OR REPLACE FUNCTION net.http_post(
+  url text,
+  body jsonb DEFAULT '{}'::jsonb,
+  params jsonb DEFAULT '{}'::jsonb,
+  headers jsonb DEFAULT '{"Content-Type":"application/json"}'::jsonb,
+  timeout_milliseconds integer DEFAULT 2000
+)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $$
+DECLARE request_id bigint;
+BEGIN
+  INSERT INTO net.http_requests(url,body,headers,timeout_milliseconds)
+  VALUES($1,$2,$4,$5)
+  RETURNING id INTO request_id;
+  RETURN request_id;
+END;
+$$;
