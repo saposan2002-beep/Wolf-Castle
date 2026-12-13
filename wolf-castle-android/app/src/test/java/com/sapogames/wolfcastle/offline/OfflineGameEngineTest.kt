@@ -147,6 +147,46 @@ class OfflineGameEngineTest {
     }
 
     @Test
+    fun validLegacyNightTargetStillWorksWhenNoIndividualVotesExist() {
+        val engine = OfflineGameEngine(Random(29))
+        val state = OfflineGameState(
+            players = sixPlayers(),
+            nightTargetId = "v1"
+        )
+
+        val resolved = engine.resolveNight(state)
+
+        assertFalse("A valid legacy target should still be eliminated",
+            resolved.livingPlayers.any { it.id == "v1" })
+        assertEquals(5, resolved.livingPlayers.size)
+    }
+
+    @Test
+    fun invalidLegacyNightTargetsAreIgnored() {
+        val engine = OfflineGameEngine(Random(30))
+        val players = listOf(
+            OfflinePlayer("wolf", "ذئب", OfflineRole.WEREWOLF),
+            OfflinePlayer("white", "ذئب أبيض", OfflineRole.WHITE_WOLF),
+            OfflinePlayer("villager", "قروي", OfflineRole.VILLAGER),
+            OfflinePlayer("dead", "ميت", OfflineRole.VILLAGER, isAlive = false)
+        )
+
+        val wolfTarget = engine.resolveNight(
+            OfflineGameState(players = players, nightTargetId = "wolf")
+        )
+        val whiteWolfTarget = engine.resolveNight(
+            OfflineGameState(players = players, nightTargetId = "white")
+        )
+        val deadTarget = engine.resolveNight(
+            OfflineGameState(players = players, nightTargetId = "dead")
+        )
+
+        assertEquals(3, wolfTarget.livingPlayers.size)
+        assertEquals(3, whiteWolfTarget.livingPlayers.size)
+        assertEquals(3, deadTarget.livingPlayers.size)
+    }
+
+    @Test
     fun forgedWolfVoteAgainstPackMemberIsIgnoredDuringNightResolution() {
         val engine = OfflineGameEngine(Random(20))
         val state = OfflineGameState(
