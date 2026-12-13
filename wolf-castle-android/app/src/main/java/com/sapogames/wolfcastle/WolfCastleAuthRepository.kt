@@ -35,18 +35,16 @@ class WolfCastleAuthRepository {
         return loadMyProfile()
     }
 
-    suspend fun signUp(displayName: String, email: String, password: String): PlayerProfile {
+    suspend fun signUp(displayName: String, email: String, password: String): PlayerProfile? {
         check(WolfCastleBackend.isConfigured()) { "إعداد مفتاح Supabase غير مكتمل في إعدادات البناء." }
         client.auth.signUpWith(Email) {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
         }
-        // Hosted Supabase projects commonly require email confirmation.
-        // In that case signUp succeeds but intentionally returns no active session.
-        if (client.auth.currentUserOrNull() == null) {
-            error("لم تُنشأ جلسة بعد التسجيل. قد يكون البريد مسجلاً بالفعل أو يحتاج إلى تأكيد. انتقل إلى تسجيل الدخول، أو استخدم استعادة كلمة المرور إذا نسيت كلمة المرور.")
-        }
+        // Email confirmation is enabled by default on hosted Supabase projects.
+        // A successful signup without a session is expected: ask the player to verify email.
+        if (client.auth.currentUserOrNull() == null) return null
         return loadMyProfile()
     }
 
