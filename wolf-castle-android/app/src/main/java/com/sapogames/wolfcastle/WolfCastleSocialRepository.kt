@@ -107,6 +107,8 @@ class WolfCastleSocialRepository {
     private fun requireSignedIn(): String =
         client.auth.currentUserOrNull()?.id ?: error("سجّل الدخول أولاً للمتابعة.")
 
+    fun currentUserId(): String = requireSignedIn()
+
     suspend fun listPublicRooms(): List<PublicRoom> {
         requireSignedIn()
         return client.postgrest.rpc("list_public_rooms_v2").decodeList<PublicRoom>()
