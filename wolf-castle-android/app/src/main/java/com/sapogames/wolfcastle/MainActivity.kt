@@ -546,6 +546,7 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     var passwordRoom by remember { mutableStateOf<PublicRoom?>(null) }
     var joinPassword by remember { mutableStateOf("") }
     var activeRoom by remember { mutableStateOf<PublicRoom?>(null) }
+    var isRoomHost by remember(activeRoom?.id) { mutableStateOf(false) }
     var lobbyMembers by remember { mutableStateOf<List<RoomMemberRow>>(emptyList()) }
     var lobbyProfiles by remember { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
     var lobbyBusy by remember { mutableStateOf(false) }
@@ -582,6 +583,7 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         val roomId = activeRoom?.id ?: return@LaunchedEffect
         while (true) {
             runCatching {
+                isRoomHost = repository.isRoomHost(roomId)
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
@@ -635,10 +637,6 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                     }
                 }
                 val myLobbyMember = lobbyMembers.firstOrNull { it.userId == runCatching { repository.currentUserId() }.getOrDefault("") }
-                // The room creator is inserted into seat 1; use the authenticated user ID,
-                // never a display-name comparison, to decide who controls room setup.
-                val roomOwnerId = lobbyMembers.firstOrNull { it.seatNo == 1 }?.userId
-                val isRoomHost = myLobbyMember?.userId != null && myLobbyMember.userId == roomOwnerId
                 if (isRoomHost) {
                     Spacer(Modifier.height(12.dp))
                     RoomRoleSetupPanel(room.id)
