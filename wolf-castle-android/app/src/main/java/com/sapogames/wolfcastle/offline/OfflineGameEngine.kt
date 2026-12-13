@@ -64,6 +64,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
 
     fun submitHumanNightAction(state: OfflineGameState, targetId: String): OfflineGameState {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        checkNoPendingHunterAction(state)
         val human = state.human ?: error("اللاعب غير موجود")
         require(human.isAlive) { "لا يمكنك تنفيذ فعل بعد خروجك" }
         require(!state.humanNightActionUsed) { "لقد استخدمت قدرتك في هذه الليلة بالفعل" }
@@ -92,6 +93,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
     /** Let every living bot perform its private night decision before resolving the night. */
     fun runBotNightActions(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        checkNoPendingHunterAction(state)
         val alive = state.livingPlayers
         var next = state
         alive.filter { !it.isHuman }.forEach { bot ->
@@ -116,6 +118,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
 
     fun resolveNight(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.NIGHT && state.winner == null)
+        checkNoPendingHunterAction(state)
         val alive = state.livingPlayers
         val validNightVotes = state.nightVotes.filter { (actor, target) ->
             alive.any { it.id == actor && it.role == OfflineRole.WEREWOLF } &&
@@ -151,11 +154,13 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
 
     fun beginVoting(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.DAY && state.winner == null)
+        checkNoPendingHunterAction(state)
         return state.copy(phase = OfflinePhase.VOTE, log = state.log + "بدأ التصويت.")
     }
 
     fun submitVote(state: OfflineGameState, voterId: String, targetId: String): OfflineGameState {
         check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        checkNoPendingHunterAction(state)
         require(state.livingPlayers.any { it.id == voterId }) { "المصوّت غير حي أو غير موجود" }
         require(state.livingPlayers.any { it.id == targetId }) { "الهدف غير صالح" }
         return state.copy(votes = state.votes + (voterId to targetId))
@@ -164,6 +169,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
     /** Bots cast one vote each; dead bots never vote and cannot target dead players. */
     fun runBotVotes(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        checkNoPendingHunterAction(state)
         var next = state
         val living = state.livingPlayers
         living.filter { !it.isHuman }.forEach { bot ->
@@ -183,6 +189,7 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
 
     fun resolveVote(state: OfflineGameState): OfflineGameState {
         check(state.phase == OfflinePhase.VOTE && state.winner == null)
+        checkNoPendingHunterAction(state)
         val aliveIds = state.livingPlayers.map { it.id }.toSet()
         val validVotes = state.votes.filter { (voter, target) -> voter in aliveIds && target in aliveIds }
         val voteCounts = validVotes.values.groupingBy { it }.eachCount()
@@ -216,6 +223,12 @@ class OfflineGameEngine(private val random: Random = Random.Default) {
         return state.copy(players = players, pendingHunterId = null,
             phase = if (winner != null || players.none { it.isAlive }) OfflinePhase.FINISHED else state.phase,
             winner = winner, log = log)
+    }
+
+    private fun checkNoPendingHunterAction(state: OfflineGameState) {
+        check(state.pendingHunterId == null) {
+            "يجب حل طلقة الصياد المعلّقة قبل متابعة الجولة"
+        }
     }
 
     private fun determineWinner(players: List<OfflinePlayer>): OfflineFaction? {
