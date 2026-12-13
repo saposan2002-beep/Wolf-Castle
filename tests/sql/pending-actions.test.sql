@@ -206,7 +206,7 @@ end
 $engine_test$;
 
 reset role;
-do $
+do $phase_check$
 begin
   if (select phase from public.game_sessions where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')<>'night' then
     raise exception 'real engine advanced before the avenger action was resolved';
@@ -216,7 +216,7 @@ begin
       and user_id='aaaaaaaa-1111-4111-8111-111111111111' and alive) then
     raise exception 'real engine did not apply hunter shot';
   end if;
-end $;
+end $phase_check$;
 
 do $engine_test$
 begin
@@ -228,7 +228,7 @@ end
 $engine_test$;
 
 reset role;
-do $
+do $phase_check$
 begin
   if (select phase from public.game_sessions where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')<>'day' then
     raise exception 'production engine did not resume night-to-day after the final pending action';
@@ -238,7 +238,7 @@ begin
       and user_id='bbbbbbbb-2222-4222-8222-222222222222' and alive) then
     raise exception 'real engine did not apply avenger revenge';
   end if;
-end $;
+end $phase_check$;
 
 reset role;
 select 'pending action SQL tests passed' as result;
