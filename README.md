@@ -1,27 +1,37 @@
 # Wolf Castle
 
-مشروع لعبة اجتماعية بنظام المستذئبين. يحتوي المستودع حالياً على عميل Android تجريبي للمحادثة الصوتية باستخدام LiveKit وSupabase؛ ولا يمثل بعدُ تطبيق اللعبة الكامل.
+مشروع لعبة Werewolf جماعية مع غرف لعب ومحادثة صوتية.
 
-## Android voice client
+## بنية المستودع
 
-المشروع في `android-voice-client/`.
+- `android-voice-client/`: تطبيق Android تجريبي لاتصال LiveKit عبر Supabase.
+- `.github/workflows/build-apk.yml`: بناء APK تلقائياً على GitHub Actions.
+- `wolvesville-voice-integration-v0.1.2-github-actions.zip`: أرشيف المصدر الأصلي المحفوظ كنسخة مرجعية.
 
-- اسم التطبيق: Wolf Castle
-- Android application ID: `com.wolfcastle.app`
-- يتطلب Java 17 وAndroid SDK 35.
-- إعدادات Supabase العامة موجودة في `android-voice-client/gradle.properties`.
-- لا تضع مفاتيح Supabase service-role أو أسرار LiveKit في المستودع أو داخل APK.
+## بناء APK للاختبار
 
-## Build APK
+1. افتح تبويب **Actions**.
+2. اختر **Build Wolf Castle APK**.
+3. اضغط **Run workflow** أو افتح آخر تشغيل ناجح.
+4. نزّل artifact باسم `wolf-castle-debug-apk`.
+5. استخرج الملف `app-debug.apk` وثبّته على جهاز Android.
 
-افتح تبويب **Actions** واختر **Build Wolf Castle APK**. بعد نجاح التشغيل، نزّل artifact باسم `wolf-castle-debug-apk`. هذه نسخة Debug للاختبار وليست نسخة Release موقّعة.
+المتطلبات المستخدمة في البناء: Java 17 وAndroid SDK 35 وGradle 8.9.
 
-## Backend status
+## خدمات Supabase
 
-يتطلب تشغيل الصوت الحي نشر Supabase Edge Function باسم `livekit-token` وإعداد أسرار LiveKit وسياسات قاعدة البيانات. ملفات Android وحدها لا تتضمن كود الخادم أو مخطط قاعدة البيانات. يجب التحقق من هذه المكونات قبل اعتبار الدردشة الصوتية جاهزة.
+يرتبط المشروع بمشروع Supabase باسم `wolf-castle-online`. يحتوي الخادم على جداول ملفات اللاعبين والغرف وأعضاء الغرف والمباريات والأدوار، إضافة إلى Edge Function باسم `livekit-token`.
 
-## Repository layout
+تفاصيل عميل الصوت وحدود الاختبار موجودة في [android-voice-client/README.md](android-voice-client/README.md).
 
-- `android-voice-client/`: عميل Android للصوت.
-- `wolvesville-voice-integration-v0.1.2-github-actions.zip`: نسخة ZIP الأصلية محفوظة كنسخة احتياطية.
-- `.github/workflows/build-apk.yml`: بناء APK عبر GitHub Actions.
+## حالة التنفيذ
+
+- [x] نقل مجلد Android إلى جذر المستودع.
+- [x] إعداد بناء APK من ملفات المصدر الموجودة في المستودع.
+- [x] نجاح بناء Debug APK على GitHub Actions.
+- [x] إعداد AndroidX وإعدادات عميل Supabase.
+- [ ] اختبار تسجيل الدخول والصوت بين لاعبين على جهازين.
+- [ ] ربط تطبيق Android بواجهات الغرف واللعب والأدوار بشكل كامل.
+- [ ] تجهيز Release موقّع بمفتاح نشر محفوظ في GitHub Secrets.
+
+**تنبيه:** نجاح بناء APK لا يعني أن الاتصال الصوتي أو جميع وظائف اللعبة اختُبرت فعلياً. النسخة الحالية هي عميل صوتي تجريبي، وليست بعد تطبيق اللعبة الكامل.
