@@ -545,12 +545,15 @@ $timeout_vote_resume$;
 
 -- A manually answered vote-phase action must also resume without re-running the vote.
 do $resolved_vote_resume$
+declare action_id bigint;
 begin
+  select id into action_id from public.pending_actions
+  where session_id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2' and not resolved;
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
   perform public.resolve_pending_action(
     'f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2',
-    (select id from public.pending_actions where session_id='f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2' and not resolved),
+    action_id,
     '44444444-4444-4444-8444-444444444444'
   );
 end
