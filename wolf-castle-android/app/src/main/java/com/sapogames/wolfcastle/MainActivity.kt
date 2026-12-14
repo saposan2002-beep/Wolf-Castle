@@ -352,53 +352,61 @@ private fun WolfCastleHome(
     onProfileUpdated: (PlayerProfile) -> Unit = {}
 ) {
     var tab by remember { mutableStateOf(HomeTab.HOME) }
-    var message by remember { mutableStateOf("") }
 
-    Column(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF2A3E4C), Color(0xFF1B2D37), Night950))
-        )
-    ) {
-        if (tab == HomeTab.OFFLINE) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                OfflineGameScreen(onBack = { tab = HomeTab.HOME }, playerName = profile?.displayName ?: "أنت")
+    Column(Modifier.fillMaxSize().background(Night950)) {
+        when (tab) {
+            HomeTab.OFFLINE -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    OfflineGameScreen(onBack = { tab = HomeTab.HOME }, playerName = profile?.displayName ?: "أنت")
+                }
             }
-        } else {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 22.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("قلعة الذئب", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                        Text(profile?.let { "مرحباً " + it.displayName } ?: "مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
-                    }
-                    Surface(shape = RoundedCornerShape(16.dp), color = Violet.copy(alpha = .18f), border = BorderStroke(1.dp, Violet.copy(alpha = .45f))) {
-                        Text("🌙", modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = TextPrimary, fontSize = 25.sp)
-                    }
+            HomeTab.HOME -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    WolfCastleApprovedHome(
+                        playerName = profile?.displayName ?: "لاعب القلعة",
+                        onOnline = { tab = HomeTab.ROOMS },
+                        onOffline = { tab = HomeTab.OFFLINE },
+                        onRooms = { tab = HomeTab.ROOMS },
+                        onFriends = { tab = HomeTab.FRIENDS },
+                        onProfile = { tab = HomeTab.PROFILE }
+                    )
                 }
-                Spacer(Modifier.height(18.dp))
-                if (profile == null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF263640).copy(alpha = .55f),
-                        border = BorderStroke(1.dp, Color(0xFF718995).copy(alpha = .45f))
-                    ) {
-                        Text("أنت الآن في وضع المعاينة؛ سجّل الدخول لاستخدام حسابك والغرف والأصدقاء.", modifier = Modifier.padding(12.dp), color = Color(0xFFD5E0E4), fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
+            else -> {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 22.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("قلعة الذئب", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                            Text(profile?.let { "مرحباً " + it.displayName } ?: "مرحباً بك في القلعة", color = TextSecondary, fontSize = 12.sp)
+                        }
+                        Surface(shape = RoundedCornerShape(16.dp), color = Violet.copy(alpha = .18f), border = BorderStroke(1.dp, Border.copy(alpha = .45f))) {
+                            Text("🌙", modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = TextPrimary, fontSize = 25.sp)
+                        }
                     }
-                    Spacer(Modifier.height(20.dp))
-                }
-
-                when (tab) {
-                    HomeTab.HOME -> HomeDashboard(message, { message = it }, { tab = it }, { tab = HomeTab.OFFLINE })
-                    HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
-                    HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
-                    HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
-                    HomeTab.OFFLINE -> Unit
+                    Spacer(Modifier.height(18.dp))
+                    if (profile == null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF263640).copy(alpha = .55f),
+                            border = BorderStroke(1.dp, Color(0xFF718995).copy(alpha = .45f))
+                        ) {
+                            Text("أنت الآن في وضع المعاينة؛ سجّل الدخول لاستخدام حسابك والغرف والأصدقاء.", modifier = Modifier.padding(12.dp), color = Color(0xFFD5E0E4), fontSize = 11.sp, textAlign = TextAlign.Center)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                    }
+                    when (tab) {
+                        HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
+                        HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
+                        HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
+                        else -> Unit
+                    }
                 }
             }
         }
-        NavigationBar(containerColor = Color(0xFF172630), contentColor = TextPrimary) {
+        NavigationBar(containerColor = Color(0xFF0A0B15), contentColor = Color(0xFFF2E2B7)) {
             NavigationBarItem(selected = tab == HomeTab.HOME, onClick = { tab = HomeTab.HOME }, icon = { WolfCastleIcon(WolfIcon.HOME, Modifier.size(23.dp)) }, label = { Text("الرئيسية", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { WolfCastleIcon(WolfIcon.CASTLE, Modifier.size(23.dp)) }, label = { Text("الغرف", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { WolfCastleIcon(WolfIcon.FRIENDS, Modifier.size(23.dp)) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
