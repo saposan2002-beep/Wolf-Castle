@@ -18,7 +18,7 @@ select public.send_room_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 do $$ begin
   begin
-    perform * from public.join_room_with_invitation(:'invite_id'::uuid);
+    perform * from public.join_room_with_invitation((select id from room_invites where receiver_id='22222222-2222-4222-8222-222222222222'));
     raise exception 'stranger unexpectedly accepted invite';
   exception when others then
     if sqlerrm = 'stranger unexpectedly accepted invite' then raise; end if;
@@ -26,11 +26,11 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$ declare joined record; begin
-  select * into joined from public.join_room_with_invitation(:'invite_id'::uuid);
+  select * into joined from public.join_room_with_invitation((select id from room_invites where receiver_id='22222222-2222-4222-8222-222222222222'));
   if joined.id <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid then raise exception 'wrong room returned'; end if;
   if not joined.is_locked then raise exception 'password lock metadata lost'; end if;
   if joined.member_count <> 2 then raise exception 'invitee was not seated'; end if;
-  if exists(select 1 from room_invites where id=:'invite_id'::uuid) then raise exception 'invite was not consumed'; end if;
+  if exists(select 1 from room_invites where receiver_id='22222222-2222-4222-8222-222222222222') then raise exception 'invite was not consumed'; end if;
 end $$;
 
 -- Expired invitations are rejected.
@@ -42,7 +42,7 @@ select id as expired_invite_id from public.room_invites where receiver_id='33333
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 do $$ begin
   begin
-    perform * from public.join_room_with_invitation(:'expired_invite_id'::uuid);
+    perform * from public.join_room_with_invitation((select id from room_invites where receiver_id='33333333-3333-4333-8333-333333333333'));
     raise exception 'expired invitation unexpectedly accepted';
   exception when others then
     if sqlerrm = 'expired invitation unexpectedly accepted' then raise; end if;
