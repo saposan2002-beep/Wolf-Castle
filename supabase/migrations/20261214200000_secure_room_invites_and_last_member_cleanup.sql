@@ -225,7 +225,11 @@ begin
 end;
 $function$;
 
+-- Keep the row-removal helper private; clients may only use the checked leave RPC.
+revoke all on function public._leave_room(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.leave_room(uuid) from public, anon;
 revoke all on function public.send_room_invite(uuid, uuid) from public, anon;
 revoke all on function public.join_room_with_invitation(uuid) from public, anon;
+grant execute on function public.leave_room(uuid) to authenticated;
 grant execute on function public.send_room_invite(uuid, uuid) to authenticated;
 grant execute on function public.join_room_with_invitation(uuid) to authenticated;
