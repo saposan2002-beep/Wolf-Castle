@@ -19,10 +19,8 @@ data class LocalMatchState(
     val log: List<String> = emptyList()
 ) {
     val livingPlayers get() = players.filter { it.isAlive }
-    val nextNightActor: PassAndPlayPlayer?
-        get() = livingPlayers.firstOrNull {
-            it.role in NIGHT_ACTION_ROLES && it.id !in nightActionActors
-        }
+    val nextNightPlayer: PassAndPlayPlayer?
+        get() = livingPlayers.firstOrNull { it.id !in nightActionActors }
     val nextVoter: PassAndPlayPlayer?
         get() = livingPlayers.firstOrNull { it.id !in votes }
 }
@@ -61,10 +59,18 @@ class LocalPassAndPlayMatchEngine {
         }
     }
 
+    fun skipNightTurn(state: LocalMatchState, actorId: String): LocalMatchState {
+        check(state.phase == LocalMatchPhase.NIGHT && state.winner == null)
+        val actor = state.livingPlayers.firstOrNull { it.id == actorId } ?: error("اللاعب غير حي أو غير موجود")
+        require(actor.role !in NIGHT_ACTION_ROLES) { "هذا الدور يملك فعلاً ليلياً ويجب أن ينفذه." }
+        require(actor.id !in state.nightActionActors) { "أنهيت دورك الليلي بالفعل." }
+        return state.copy(nightActionActors = state.nightActionActors + actorId)
+    }
+
     fun resolveNight(state: LocalMatchState): LocalMatchState {
         check(state.phase == LocalMatchPhase.NIGHT && state.winner == null)
         check(state.pendingHunterId == null) { "يجب حل فعل الصياد أولاً." }
-        check(state.nextNightActor == null) { "يجب أن ينهي جميع أصحاب الأفعال الليلية أدوارهم." }
+        check(state.nextNightPlayer == null) { "يجب أن ينهي جميع أصحاب الأفعال الليلية أدوارهم." }
         val wolves = state.livingPlayers.filter { it.role == OfflineRole.WEREWOLF }
         val counts = state.nightActions.filterKeys { id -> wolves.any { it.id == id } }
             .values.groupingBy { it }.eachCount()
