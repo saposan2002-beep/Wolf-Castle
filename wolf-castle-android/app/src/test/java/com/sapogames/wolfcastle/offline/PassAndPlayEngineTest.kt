@@ -6,7 +6,7 @@ import kotlin.random.Random
 
 class PassAndPlayEngineTest {
     @Test
-    fun sessionAssignsOneRoleToEachRealPlayerAndNoBots() {
+    fun sessionAssignsOneRoleToEachRealPlayer() {
         val state = PassAndPlayEngine(Random(4)).newSession((1..8).map { "لاعب $it" })
         assertEquals(8, state.players.size)
         assertTrue(state.players.all { it.id.startsWith("local_") })
