@@ -38,6 +38,17 @@ jobs:
       - name: Create isolated fixture schema
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions-fixture.sql
 
+      - name: Create isolated room invitation test database
+        run: |
+          createdb wolfcastle_rooms_test
+          PGDATABASE=wolfcastle_rooms_test psql -v ON_ERROR_STOP=1 -f tests/sql/room-invites-fixture.sql
+
+      - name: Apply room invitation and last-member cleanup migration
+        run: PGDATABASE=wolfcastle_rooms_test psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214200000_secure_room_invites_and_last_member_cleanup.sql
+
+      - name: Run room invitation and last-member cleanup assertions
+        run: PGDATABASE=wolfcastle_rooms_test psql -v ON_ERROR_STOP=1 -f tests/sql/room-invites.test.sql
+
       - name: Apply pending-action RPC migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213170000_add_private_pending_role_action_rpc.sql
 
