@@ -153,10 +153,11 @@ begin
   end if;
 
   -- Resolve the room ID only from an invitation addressed to the caller.
+  -- Read the target ID first, then lock in the same room -> invitation
+  -- order used by the sender to avoid an invite/room lock inversion.
   select * into invite_row
   from public.room_invites
-  where id = p_invite_id and receiver_id = auth.uid()
-  for update;
+  where id = p_invite_id and receiver_id = auth.uid();
 
   if not found or invite_row.expires_at <= now() then
     raise exception 'الدعوة غير صالحة أو انتهت صلاحيتها';
@@ -169,6 +170,19 @@ begin
 
   if not found or room_row.status <> 'waiting' then
     raise exception 'الغرفة لم تعد متاحة';
+  end if;
+
+  -- Revalidate and lock the invitation after acquiring the room lock.
+  select * into invite_row
+  from public.room_invites
+  where id = p_invite_id
+    and room_id = room_row.id
+    and receiver_id = auth.uid()
+    and expires_at > now()
+  for update;
+
+  if not found then
+    raise exception 'الدعوة غير صالحة أو انتهت صلاحيتها';
   end if;
 
   if exists (
