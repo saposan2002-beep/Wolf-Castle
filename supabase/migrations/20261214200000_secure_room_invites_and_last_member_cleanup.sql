@@ -138,7 +138,7 @@ end;
 $function$;
 
 create or replace function public.join_room_with_invitation(p_invite_id uuid)
-returns void
+returns table(id uuid, name text, host_name text, member_count integer, max_players integer, status text, is_locked boolean)
 language plpgsql
 security definer
 set search_path = public
@@ -176,6 +176,12 @@ begin
     where room_id = room_row.id and user_id = auth.uid()
   ) then
     delete from public.room_invites where id = p_invite_id;
+    return query
+      select r.id, r.name, p.display_name,
+             (select count(*)::integer from public.room_members m where m.room_id = r.id),
+             r.max_players, r.status, (r.password_hash is not null)
+      from public.rooms r join public.profiles p on p.id = r.host_id
+      where r.id = room_row.id;
     return;
   end if;
 
@@ -195,6 +201,13 @@ begin
 
   -- A room invitation is single-use and is consumed only after successful seating.
   delete from public.room_invites where id = p_invite_id;
+
+  return query
+    select r.id, r.name, p.display_name,
+           (select count(*)::integer from public.room_members m where m.room_id = r.id),
+           r.max_players, r.status, (r.password_hash is not null)
+    from public.rooms r join public.profiles p on p.id = r.host_id
+    where r.id = room_row.id;
 end;
 $function$;
 
