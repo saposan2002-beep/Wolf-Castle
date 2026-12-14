@@ -1554,6 +1554,11 @@ private fun GameSessionScreen(
             nightResult = null
         }
     }
+    val revealedVictims = if (phase == "day" && deathRevealToken?.startsWith("${game?.roundNo}:") == true) {
+        deathRevealToken!!.substringAfter(':').split(',').mapNotNull { id ->
+            roster.firstOrNull { it.userId == id }?.let { playerProfiles[id]?.displayName ?: "لاعب" }
+        }
+    } else emptyList()
     val phaseLabel = when (phase) {
         "day" -> "النهار — المناقشة"
         "vote" -> "التصويت"
@@ -1626,6 +1631,25 @@ private fun GameSessionScreen(
                 if (notice.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
+                }
+            }
+        }
+
+        if (revealedVictims.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF321D27),
+                border = BorderStroke(1.dp, Color(0xFFD5AD58).copy(alpha = .8f))
+            ) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("☠️", fontSize = 34.sp)
+                    Text("كشف ضحايا الليل", color = Color(0xFFFFD38A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    revealedVictims.forEach { victim ->
+                        Text(victim, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("لن ننسى من سقط في ظلام القلعة", color = TextSecondary, fontSize = 11.sp)
                 }
             }
         }

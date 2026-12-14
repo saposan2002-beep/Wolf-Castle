@@ -154,6 +154,31 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "
             else -> {
                 Text("اليوم ${game.day} · ${phaseName(game.phase)}", color = OfflineGold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("الأحياء: ${game.livingPlayers.size} من ${game.players.size}", color = Color.White)
+                val revealedVictims = if (
+                    game.phase == LocalMatchPhase.DAY &&
+                    deathRevealToken?.startsWith("${game.day}:") == true
+                ) {
+                    deathRevealToken!!.substringAfter(':').split(',').mapNotNull { id ->
+                        game.players.firstOrNull { it.id == id }?.name
+                    }
+                } else emptyList()
+                if (revealedVictims.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF321D27),
+                        border = BorderStroke(1.dp, OfflineGold.copy(alpha = .8f))
+                    ) {
+                        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("☠️", fontSize = 34.sp)
+                            Text("كشف ضحايا الليل", color = Color(0xFFFFD38A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            revealedVictims.forEach { victim ->
+                                Text(victim, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Text("لن ننسى من سقط في ظلام القلعة", color = OfflineText, fontSize = 11.sp)
+                        }
+                    }
+                }
 
                 if (game.phase == LocalMatchPhase.FINISHED) {
                     Text(winnerName(game.winner), color = Color(0xFFFFD38A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
