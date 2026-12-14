@@ -65,5 +65,8 @@ jobs:
       - name: Apply server-side voice permission outbox migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214160000_server_authoritative_livekit_permission_outbox.sql
 
+      - name: Apply per-session voice worker lock migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214180000_serialize_voice_permission_workers.sql
+
       - name: Run voice permission outbox assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/voice-permission-outbox.test.sql
