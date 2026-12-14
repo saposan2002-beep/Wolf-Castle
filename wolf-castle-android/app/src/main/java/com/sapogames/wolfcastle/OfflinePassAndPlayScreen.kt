@@ -155,7 +155,7 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "
                 Text("اليوم ${game.day} · ${phaseName(game.phase)}", color = OfflineGold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("الأحياء: ${game.livingPlayers.size} من ${game.players.size}", color = Color.White)
                 val revealedVictims = if (
-                    game.phase == LocalMatchPhase.DAY &&
+                    game.phase in setOf(LocalMatchPhase.DAY, LocalMatchPhase.FINISHED) &&
                     deathRevealToken?.startsWith("${game.day}:") == true
                 ) {
                     deathRevealToken!!.substringAfter(':').split(',').mapNotNull { id ->

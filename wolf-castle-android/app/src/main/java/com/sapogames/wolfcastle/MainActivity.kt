@@ -1554,7 +1554,7 @@ private fun GameSessionScreen(
             nightResult = null
         }
     }
-    val revealedVictims = if (phase == "day" && deathRevealToken?.startsWith("${game?.roundNo}:") == true) {
+    val revealedVictims = if (phase in setOf("day", "finished") && deathRevealToken?.startsWith("${game?.roundNo}:") == true) {
         deathRevealToken!!.substringAfter(':').split(',').mapNotNull { id ->
             roster.firstOrNull { it.userId == id }?.let { playerProfiles[id]?.displayName ?: "لاعب" }
         }
