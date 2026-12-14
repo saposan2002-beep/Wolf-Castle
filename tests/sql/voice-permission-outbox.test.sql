@@ -146,6 +146,18 @@ BEGIN
     RAISE EXCEPTION 'overlapping worker must not acquire an active session lock';
   END IF;
 
+  IF NOT public.renew_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', first_token
+  ) THEN
+    RAISE EXCEPTION 'active lock owner should be able to renew its lease';
+  END IF;
+
+  IF public.renew_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', second_token
+  ) THEN
+    RAISE EXCEPTION 'a different worker must not renew this lock';
+  END IF;
+
   IF NOT public.release_voice_permission_sync(
     'a1000000-0000-4000-8000-000000000001', first_token
   ) THEN
@@ -169,8 +181,9 @@ BEGIN
   );
 
   IF has_function_privilege('anon','public.claim_voice_permission_sync(uuid,uuid)','EXECUTE')
-     OR has_function_privilege('anon','public.release_voice_permission_sync(uuid,uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'anon must not claim or release internal worker locks';
+     OR has_function_privilege('anon','public.release_voice_permission_sync(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.renew_voice_permission_sync(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not claim, renew, or release internal worker locks';
   END IF;
 END
 $worker_lock_assert$;
