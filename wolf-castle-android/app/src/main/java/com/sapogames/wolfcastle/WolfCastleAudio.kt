@@ -19,7 +19,11 @@ internal enum class WolfCastleAudioScene { STOP, LOBBY, NIGHT, VOTE }
  * vote_bell, and death_reveal.
  */
 @Composable
-internal fun WolfCastleAudio(scene: WolfCastleAudioScene, revealToken: String? = null) {
+internal fun WolfCastleAudio(
+    scene: WolfCastleAudioScene,
+    revealToken: String? = null,
+    musicVolumeOverride: Float? = null
+) {
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("wolf_castle_settings", android.content.Context.MODE_PRIVATE)
@@ -30,6 +34,7 @@ internal fun WolfCastleAudio(scene: WolfCastleAudioScene, revealToken: String? =
     var effectsVolume by remember(preferences) {
         mutableFloatStateOf(preferences.getFloat("effects_volume", 0.8f).coerceIn(0f, 1f))
     }
+    val effectiveMusicVolume = (musicVolumeOverride ?: musicVolume).coerceIn(0f, 1f)
     val playerState = remember { mutableStateOf<MediaPlayer?>(null) }
     var playerUsesEffectsVolume by remember { mutableStateOf(false) }
     var playedRevealToken by remember { mutableStateOf<String?>(null) }
@@ -67,7 +72,7 @@ internal fun WolfCastleAudio(scene: WolfCastleAudioScene, revealToken: String? =
         if (resourceId == 0) return@LaunchedEffect
         val player = MediaPlayer.create(context, resourceId) ?: return@LaunchedEffect
         val usesEffects = playReveal || scene == WolfCastleAudioScene.VOTE
-        val volume = if (usesEffects) effectsVolume else musicVolume
+        val volume = if (usesEffects) effectsVolume else effectiveMusicVolume
         player.isLooping = !playReveal
         player.setVolume(volume, volume)
         if (playReveal) {
@@ -81,9 +86,9 @@ internal fun WolfCastleAudio(scene: WolfCastleAudioScene, revealToken: String? =
         player.start()
     }
 
-    LaunchedEffect(musicVolume, effectsVolume) {
+    LaunchedEffect(effectiveMusicVolume, effectsVolume) {
         playerState.value?.let { player ->
-            val volume = if (playerUsesEffectsVolume) effectsVolume else musicVolume
+            val volume = if (playerUsesEffectsVolume) effectsVolume else effectiveMusicVolume
             runCatching { player.setVolume(volume, volume) }
         }
     }

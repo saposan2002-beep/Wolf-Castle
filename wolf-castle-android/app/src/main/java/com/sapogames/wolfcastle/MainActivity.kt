@@ -354,13 +354,15 @@ private fun WolfCastleHome(
 ) {
     var tab by remember { mutableStateOf(HomeTab.HOME) }
     var isOnlineMatchActive by remember { mutableStateOf(false) }
+    var isOnlineRoomActive by remember { mutableStateOf(false) }
 
     WolfCastleAudio(
         scene = if (tab != HomeTab.OFFLINE && !isOnlineMatchActive) {
             WolfCastleAudioScene.LOBBY
         } else {
             WolfCastleAudioScene.STOP
-        }
+        },
+        musicVolumeOverride = if (isOnlineRoomActive && !isOnlineMatchActive) 0.3f else null
     )
 
     Column(Modifier.fillMaxSize().background(Night950)) {
@@ -410,7 +412,8 @@ private fun WolfCastleHome(
                     when (tab) {
                         HomeTab.ROOMS -> RoomsScreen(
                             isAuthenticated = profile != null,
-                            onMatchActiveChanged = { isOnlineMatchActive = it }
+                            onMatchActiveChanged = { isOnlineMatchActive = it },
+                            onRoomActiveChanged = { isOnlineRoomActive = it }
                         )
                         HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
                         HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
@@ -623,7 +626,8 @@ private fun PreviewRoomCard(name: String, details: String, status: String) {
 @Composable
 private fun RoomsScreen(
     isAuthenticated: Boolean,
-    onMatchActiveChanged: (Boolean) -> Unit
+    onMatchActiveChanged: (Boolean) -> Unit,
+    onRoomActiveChanged: (Boolean) -> Unit
 ) {
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
@@ -650,8 +654,14 @@ private fun RoomsScreen(
     LaunchedEffect(activeGameSessionId != null) {
         onMatchActiveChanged(activeGameSessionId != null)
     }
+    LaunchedEffect(activeRoom?.id) {
+        onRoomActiveChanged(activeRoom != null)
+    }
     DisposableEffect(Unit) {
-        onDispose { onMatchActiveChanged(false) }
+        onDispose {
+            onMatchActiveChanged(false)
+            onRoomActiveChanged(false)
+        }
     }
 
     suspend fun refresh() {
