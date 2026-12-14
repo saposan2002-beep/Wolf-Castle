@@ -84,26 +84,84 @@ Deno.serve(async (req) => {
 
     if (action === 'sync') {
       const svc = new RoomServiceClient(httpUrl(url), key, secret)
-      let parts = await svc.listParticipants(session_id)
-      // Wait briefly for LiveKit to register the participant after room.connect().
-      for (let attempt = 0; attempt < 5 && !parts.some((p) => p.identity === user.id); attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        parts = await svc.listParticipants(session_id)
+      let synchronized = false
+      let finalCanPublish = false
+      let finalParticipantCount = 0
+
+      // Client-triggered sync can race a phase/death update. Apply a DB snapshot,
+      // re-read it, and retry if it changed; the outbox worker remains the durable
+      // server-side revocation path for clients that never request another sync.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const [{ data: currentSession, error: currentSessionError },
+          { data: currentPlayers, error: currentPlayersError }] = await Promise.all([
+          sb.from('game_sessions').select('id,phase').eq('id', session_id).maybeSingle(),
+          sb.from('session_players').select('user_id,alive').eq('session_id', session_id),
+        ])
+        if (currentSessionError) throw currentSessionError
+        if (currentPlayersError) throw currentPlayersError
+        const currentMe = currentPlayers?.find((p) => p.user_id === user.id)
+        if (!currentSession || !currentMe || !currentPlayers) return json({ error: 'forbidden' }, 403)
+
+        const snapshot = JSON.stringify({
+          phase: currentSession.phase,
+          players: [...currentPlayers]
+            .sort((a, b) => a.user_id.localeCompare(b.user_id))
+            .map((player) => [player.user_id, player.alive]),
+        })
+
+        let parts = await svc.listParticipants(session_id)
+        for (let wait = 0; wait < 5 && !parts.some((p) => p.identity === user.id); wait++) {
+          await new Promise((resolve) => setTimeout(resolve, 200))
+          parts = await svc.listParticipants(session_id)
+        }
+        if (!parts.some((p) => p.identity === user.id)) {
+          return json({ error: 'participant_not_ready' }, 409)
+        }
+
+        const playerById = new Map(currentPlayers.map((player) => [player.user_id, player]))
+        await Promise.all(parts.map((participant) => {
+          const player = playerById.get(participant.identity)
+          if (!player) return svc.removeParticipant(session_id, participant.identity)
+          const canPublish =
+            currentSession.phase === 'finished' ||
+            (currentSession.phase === 'day' && player.alive)
+          return svc.updateParticipant(
+            session_id,
+            participant.identity,
+            undefined,
+            { canPublish, canSubscribe: true, canPublishData: false } as any
+          )
+        }))
+
+        const [{ data: latestSession, error: latestSessionError },
+          { data: latestPlayers, error: latestPlayersError }] = await Promise.all([
+          sb.from('game_sessions').select('id,phase').eq('id', session_id).maybeSingle(),
+          sb.from('session_players').select('user_id,alive').eq('session_id', session_id),
+        ])
+        if (latestSessionError) throw latestSessionError
+        if (latestPlayersError) throw latestPlayersError
+        if (!latestSession || !latestPlayers) throw new Error('Game session changed during voice sync')
+
+        const latestSnapshot = JSON.stringify({
+          phase: latestSession.phase,
+          players: [...latestPlayers]
+            .sort((a, b) => a.user_id.localeCompare(b.user_id))
+            .map((player) => [player.user_id, player.alive]),
+        })
+        if (snapshot === latestSnapshot) {
+          synchronized = true
+          finalCanPublish =
+            latestSession.phase === 'finished' ||
+            (latestSession.phase === 'day' && (latestPlayers.find((p) => p.user_id === user.id)?.alive ?? false))
+          finalParticipantCount = parts.length
+          break
+        }
       }
-      if (!parts.some((p) => p.identity === user.id)) {
-        return json({ error: 'participant_not_ready' }, 409)
+
+      if (!synchronized) {
+        return json({ error: 'game_state_changed_during_voice_sync' }, 409)
       }
-      await Promise.all(parts.map((p) => {
-        const player = players.find((x) => x.user_id === p.identity)
-        if (!player) return svc.removeParticipant(session_id, p.identity)
-        return svc.updateParticipant(
-          session_id,
-          p.identity,
-          undefined,
-          { canPublish: canSpeak(player.alive), canSubscribe: true, canPublishData: false } as any
-        )
-      }))
-      return json({ ok: true, updated: parts.length, can_publish: canSpeak(me.alive) })
+      return json({ ok: true, updated: finalParticipantCount, can_publish: finalCanPublish })
     }
     return json({ error: 'unknown action' }, 400)
   } catch (e) {
