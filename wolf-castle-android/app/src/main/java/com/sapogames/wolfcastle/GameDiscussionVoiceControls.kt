@@ -45,8 +45,10 @@ import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import io.livekit.android.events.RoomEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -223,6 +225,63 @@ fun GameDiscussionVoiceControls(
                 serverAllowsPublish = false
                 message = "تعذرت مزامنة صلاحيات الصوت، لذلك فُصل الاتصال احتياطياً. " +
                     (e.message?.take(80) ?: "خطأ بالخادم")
+            }
+        }
+    }
+
+    // LiveKit can restore the transport after a network interruption while the
+    // game phase or the player's alive state may have changed. Mute immediately
+    // during reconnect, then ask the server to re-apply the current DB permissions.
+    LaunchedEffect(liveRoom) {
+        val room = liveRoom ?: return@LaunchedEffect
+        room.events.collect { event ->
+            when (event) {
+                is RoomEvent.Reconnecting -> {
+                    serverAllowsPublish = false
+                    if (microphoneEnabled) {
+                        try {
+                            room.localParticipant.setMicrophoneEnabled(false)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Server-side permission sync remains authoritative.
+                        }
+                        microphoneEnabled = false
+                    }
+                    message = "انقطع الاتصال مؤقتاً؛ تم كتم الميكروفون أثناء إعادة الاتصال."
+                }
+                is RoomEvent.Reconnected -> {
+                    try {
+                        val syncResult = WolfCastleBackend.client.functions.invoke(
+                            function = "livekit-token",
+                            body = buildJsonObject {
+                                put("action", "sync")
+                                put("session_id", sessionId)
+                            }
+                        ).body<GameVoiceSyncResponse>()
+                        if (!syncResult.ok) error("تعذر تحديث صلاحيات الصوت بعد إعادة الاتصال.")
+                        serverAllowsPublish = syncResult.can_publish && playerCanSpeakInPhase
+                        lastSyncedPhase = phase
+                        lastSyncedAlive = isAlive
+                        microphoneEnabled = false
+                        message = if (serverAllowsPublish) {
+                            "عاد الاتصال. الميكروفون مكتوم؛ يمكنك تشغيله عند الحاجة."
+                        } else {
+                            "عاد الاتصال بوضع الاستماع فقط وفق صلاحيات المباراة."
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        runCatching { room.disconnect() }
+                        liveRoom = null
+                        connected = false
+                        microphoneEnabled = false
+                        serverAllowsPublish = false
+                        message = "تعذرت مزامنة الصلاحيات بعد إعادة الاتصال؛ فُصل الصوت احتياطياً. " +
+                            (error.message?.take(70) ?: "خطأ بالخادم")
+                    }
+                }
+                else -> Unit
             }
         }
     }
