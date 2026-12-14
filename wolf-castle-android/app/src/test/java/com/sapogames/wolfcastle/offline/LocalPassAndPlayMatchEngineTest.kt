@@ -21,6 +21,8 @@ class LocalPassAndPlayMatchEngineTest {
         state = engine.submitNightAction(state, "w2", "v1")
         state = engine.submitNightAction(state, "s", "v2")
         state = engine.submitNightAction(state, "d", "v1")
+        state.livingPlayers.filter { it.role !in setOf(OfflineRole.WEREWOLF, OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD) }
+            .forEach { state = engine.skipNightTurn(state, it.id) }
         return state
     }
 
@@ -86,6 +88,8 @@ class LocalPassAndPlayMatchEngineTest {
         state = engine.submitNightAction(state, "w2", "v2")
         state = engine.submitNightAction(state, "s", "v1")
         state = engine.submitNightAction(state, "d", "v1")
+        state = engine.skipNightTurn(state, "v1")
+        state = engine.skipNightTurn(state, "v2")
         state = engine.resolveNight(state)
         assertEquals(6, state.livingPlayers.size)
         assertTrue(state.log.last().contains("تعادل"))
@@ -105,6 +109,9 @@ class LocalPassAndPlayMatchEngineTest {
         state = engine.submitNightAction(state, "w", "v1")
         state = engine.submitNightAction(state, "s", "v2")
         state = engine.submitNightAction(state, "d", "v2")
+        state = engine.skipNightTurn(state, "h")
+        state = engine.skipNightTurn(state, "v1")
+        state = engine.skipNightTurn(state, "v2")
         state = engine.resolveNight(state)
         state = engine.beginVoting(state)
         state.livingPlayers.forEach { voter ->
