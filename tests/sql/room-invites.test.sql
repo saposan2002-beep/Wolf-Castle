@@ -91,7 +91,7 @@ where room_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 update public.rooms set max_players=4 where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
-do $ declare joined record; begin
+do $$ declare joined record; begin
   select * into joined from public.join_room_with_invitation((select id from room_invites where receiver_id='22222222-2222-4222-8222-222222222222'));
   if joined.id <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid then raise exception 'wrong room returned'; end if;
   if not joined.is_locked then raise exception 'password lock metadata lost'; end if;
