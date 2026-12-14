@@ -84,17 +84,30 @@ class MainActivity : ComponentActivity() {
 private fun WolfCastleApp() {
     var inPreview by remember { mutableStateOf(false) }
     var signedInProfile by remember { mutableStateOf<PlayerProfile?>(null) }
+    var authNotice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         val authRepository = WolfCastleAuthRepository()
-        runCatching { authRepository.loadMyProfile() }
-            .onSuccess { signedInProfile = it }
+
+        suspend fun refreshProfileAfterAuth(): Boolean {
+            repeat(6) { attempt ->
+                val profile = runCatching { authRepository.loadMyProfile() }.getOrNull()
+                if (profile != null) {
+                    signedInProfile = profile
+                    authNotice = ""
+                    return true
+                }
+                if (attempt < 5) delay(500)
+            }
+            authNotice = "تم الرجوع من Google، لكن تعذر تحميل ملف اللاعب. تحقق من جلسة الدخول وصلاحيات profiles ثم أعد المحاولة."
+            return false
+        }
+
+        refreshProfileAfterAuth()
         launch {
             WolfCastleBackend.authSuccessEvents.collect {
-                delay(250)
-                runCatching { authRepository.loadMyProfile() }
-                    .onSuccess { signedInProfile = it }
+                refreshProfileAfterAuth()
             }
         }
     }
@@ -113,8 +126,9 @@ private fun WolfCastleApp() {
         )
         inPreview -> WolfCastleHome(onExit = { inPreview = false })
         else -> WolfCastleAuth(
-            onAuthenticated = { signedInProfile = it },
-            onPreview = { inPreview = true }
+            onAuthenticated = { signedInProfile = it; authNotice = "" },
+            onPreview = { inPreview = true },
+            initialNotice = authNotice
         )
     }
 }
@@ -122,14 +136,15 @@ private fun WolfCastleApp() {
 @Composable
 private fun WolfCastleAuth(
     onAuthenticated: (PlayerProfile) -> Unit,
-    onPreview: () -> Unit
+    onPreview: () -> Unit,
+    initialNotice: String = ""
 ) {
     var page by remember { mutableStateOf(AuthPage.LOGIN) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf(initialNotice) }
     var isLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
