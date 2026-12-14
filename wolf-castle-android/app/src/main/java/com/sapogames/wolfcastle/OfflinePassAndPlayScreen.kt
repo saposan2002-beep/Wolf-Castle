@@ -38,6 +38,34 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "
     var nightActionReady by remember { mutableStateOf(false) }
     var voteReady by remember { mutableStateOf(false) }
     var privateFeedback by remember { mutableStateOf<String?>(null) }
+    var deathRevealToken by remember { mutableStateOf<String?>(null) }
+    var previousPhase by remember { mutableStateOf<LocalMatchPhase?>(null) }
+    var previousAliveIds by remember { mutableStateOf<Set<String>?>(null) }
+
+    LaunchedEffect(match?.phase, match?.players?.map { "${it.id}:${it.isAlive}" }) {
+        val current = match
+        val currentPhase = current?.phase
+        val currentAliveIds = current?.players?.filter { it.isAlive }?.map { it.id }?.toSet()
+        val previousAlive = previousAliveIds
+        if (previousPhase == LocalMatchPhase.NIGHT &&
+            currentPhase in setOf(LocalMatchPhase.DAY, LocalMatchPhase.FINISHED) &&
+            previousAlive != null
+        ) {
+            val newlyDead = previousAlive - currentAliveIds.orEmpty()
+            if (newlyDead.isNotEmpty()) deathRevealToken = "${current?.day}:${newlyDead.sorted().joinToString(",")}"
+        }
+        previousPhase = currentPhase
+        previousAliveIds = currentAliveIds
+    }
+
+    WolfCastleAudio(
+        scene = when (match?.phase) {
+            LocalMatchPhase.NIGHT -> WolfCastleAudioScene.NIGHT
+            LocalMatchPhase.VOTE -> WolfCastleAudioScene.VOTE
+            else -> WolfCastleAudioScene.STOP
+        },
+        revealToken = deathRevealToken
+    )
 
     Column(
         Modifier.fillMaxSize().background(OfflineBackground).padding(16.dp),

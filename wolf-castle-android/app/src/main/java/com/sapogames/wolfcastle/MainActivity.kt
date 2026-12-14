@@ -354,6 +354,8 @@ private fun WolfCastleHome(
 ) {
     var tab by remember { mutableStateOf(HomeTab.HOME) }
 
+    WolfCastleAudio(scene = if (tab == HomeTab.HOME) WolfCastleAudioScene.LOBBY else WolfCastleAudioScene.STOP)
+
     Column(Modifier.fillMaxSize().background(Night950)) {
         when (tab) {
             HomeTab.OFFLINE -> {
@@ -1416,6 +1418,7 @@ private fun GameSessionScreen(
     var nightTarget by remember(sessionId) { mutableStateOf<String?>(null) }
     var nightResult by remember(sessionId) { mutableStateOf<String?>(null) }
     var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
+    var deathRevealToken by remember(sessionId) { mutableStateOf<String?>(null) }
     // Serialize realtime and recovery refreshes so an older response cannot
     // overwrite a newer authoritative game snapshot.
     val snapshotMutex = remember(sessionId) { Mutex() }
@@ -1435,6 +1438,8 @@ private fun GameSessionScreen(
 
     suspend fun refreshAuthoritativeSnapshot() = snapshotMutex.withLock {
         try {
+            val previousPhase = game?.phase
+            val previousAliveIds = roster.filter { it.alive }.map { it.userId }.toSet()
             var freshGame = repository.loadGameSession(sessionId)
             val phaseDeadline = runCatching {
                 freshGame.phaseEndsAt?.let {
@@ -1459,6 +1464,11 @@ private fun GameSessionScreen(
             }
             game = freshGame
             val freshRoster = repository.loadSessionPlayers(sessionId)
+            val freshAliveIds = freshRoster.filter { it.alive }.map { it.userId }.toSet()
+            val newlyDead = previousAliveIds - freshAliveIds
+            if (previousPhase == "night" && freshGame.phase in setOf("day", "finished") && newlyDead.isNotEmpty()) {
+                deathRevealToken = "${freshGame.roundNo}:${newlyDead.sorted().joinToString(",")}"
+            }
             roster = freshRoster
             gameEvents = repository.loadGameEvents(sessionId)
             playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
@@ -1515,6 +1525,14 @@ private fun GameSessionScreen(
     }
 
     val phase = game?.phase ?: "loading"
+    WolfCastleAudio(
+        scene = when (phase) {
+            "night" -> WolfCastleAudioScene.NIGHT
+            "vote" -> WolfCastleAudioScene.VOTE
+            else -> WolfCastleAudioScene.STOP
+        },
+        revealToken = deathRevealToken
+    )
     LaunchedEffect(game?.phaseEndsAt, phase) {
         val deadline = runCatching {
             game?.phaseEndsAt?.let { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }
