@@ -164,8 +164,8 @@ begin
   end if;
 
   select * into room_row
-  from public.rooms
-  where id = invite_row.room_id
+  from public.rooms r
+  where r.id = invite_row.room_id
   for update;
 
   if not found or room_row.status <> 'waiting' then
@@ -214,7 +214,7 @@ begin
   values (room_row.id, auth.uid(), next_seat);
 
   -- A room invitation is single-use and is consumed only after successful seating.
-  delete from public.room_invites where id = p_invite_id;
+  delete from public.room_invites ri where ri.id = p_invite_id;
 
   return query
     select r.id, r.name, p.display_name,
