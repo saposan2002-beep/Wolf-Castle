@@ -156,8 +156,8 @@ begin
   -- Read the target ID first, then lock in the same room -> invitation
   -- order used by the sender to avoid an invite/room lock inversion.
   select * into invite_row
-  from public.room_invites
-  where id = p_invite_id and receiver_id = auth.uid();
+  from public.room_invites ri
+  where ri.id = p_invite_id and ri.receiver_id = auth.uid();
 
   if not found or invite_row.expires_at <= now() then
     raise exception 'الدعوة غير صالحة أو انتهت صلاحيتها';
@@ -174,11 +174,11 @@ begin
 
   -- Revalidate and lock the invitation after acquiring the room lock.
   select * into invite_row
-  from public.room_invites
-  where id = p_invite_id
-    and room_id = room_row.id
-    and receiver_id = auth.uid()
-    and expires_at > now()
+  from public.room_invites ri
+  where ri.id = p_invite_id
+    and ri.room_id = room_row.id
+    and ri.receiver_id = auth.uid()
+    and ri.expires_at > now()
   for update;
 
   if not found then
@@ -189,7 +189,7 @@ begin
     select 1 from public.room_members
     where room_id = room_row.id and user_id = auth.uid()
   ) then
-    delete from public.room_invites where id = p_invite_id;
+    delete from public.room_invites ri where ri.id = p_invite_id;
     return query
       select r.id, r.name, p.display_name,
              (select count(*)::integer from public.room_members m where m.room_id = r.id),
