@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +36,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-private data class SetupRoleOption(val key: String, val label: String, val defaultCount: Int = 0)
+private data class SetupRoleOption(val key: String, val label: String, val description: String, val defaultCount: Int = 0)
 
 @Composable
 internal fun RoomRoleSetupPanel(roomId: String) {
@@ -42,25 +44,25 @@ internal fun RoomRoleSetupPanel(roomId: String) {
     val scope = rememberCoroutineScope()
     val roles = remember {
         listOf(
-            SetupRoleOption("werewolf", "المستذئب", 1),
-            SetupRoleOption("seer", "العرّاف", 1),
-            SetupRoleOption("doctor", "الطبيب", 1),
-            SetupRoleOption("witch", "الساحرة"),
-            SetupRoleOption("bodyguard", "الحارس الشخصي"),
-            SetupRoleOption("hunter", "الصياد"),
-            SetupRoleOption("mayor", "العمدة"),
-            SetupRoleOption("priest", "الكاهن"),
-            SetupRoleOption("medium", "الوسيط"),
-            SetupRoleOption("little_girl", "الفتاة الصغيرة"),
-            SetupRoleOption("cupid", "العاشق"),
-            SetupRoleOption("jester", "المهرج"),
-            SetupRoleOption("guardian_angel", "الملاك الحارس"),
-            SetupRoleOption("serial_killer", "القاتل المتسلسل"),
-            SetupRoleOption("arsonist", "الحارق"),
-            SetupRoleOption("avenger", "المنتقم"),
-            SetupRoleOption("tanner", "الدباغ"),
-            SetupRoleOption("leader", "القائد"),
-            SetupRoleOption("white_wolf", "المستذئب الأبيض")
+            SetupRoleOption("werewolf", "المستذئب", "ينتمي إلى فريق المستذئبين ويحاول التخلص من القرويين.", 1),
+            SetupRoleOption("seer", "العرّاف", "يفحص لاعباً ليكشف حقيقة انتمائه أو هويته وفق قواعد المباراة.", 1),
+            SetupRoleOption("doctor", "الطبيب", "يختار لاعباً لحمايته من القتل خلال الليل."),
+            SetupRoleOption("witch", "الساحرة", "تمتلك جرعات خاصة يمكنها التأثير في اللاعبين أثناء الليل."),
+            SetupRoleOption("bodyguard", "الحارس الشخصي", "يحمي لاعباً من الخطر وفق قواعد الحماية."),
+            SetupRoleOption("hunter", "الصياد", "يمتلك قدرة انتقامية لمواجهة لاعب عند تحقق شرط دوره."),
+            SetupRoleOption("mayor", "العمدة", "يمتلك تأثيراً خاصاً في التصويت أو قيادة القرية."),
+            SetupRoleOption("priest", "الكاهن", "يمتلك قدرة دينية خاصة لمساعدة القرية وفق قواعد الدور."),
+            SetupRoleOption("medium", "الوسيط", "يتواصل مع لاعب ميت للحصول على معلومة عن فريقه أو دوره."),
+            SetupRoleOption("little_girl", "الفتاة الصغيرة", "تحاول التجسس على المستذئبين ليلاً مع احتمال كشفها."),
+            SetupRoleOption("cupid", "العاشق", "يربط لاعبين بعلاقة عاطفية في بداية المباراة."),
+            SetupRoleOption("jester", "المهرج", "يسعى لتحقيق شرط فوزه الخاص بدلاً من الفوز التقليدي للفريق."),
+            SetupRoleOption("guardian_angel", "الملاك الحارس", "يحمي هدفاً محدداً من الخطر وفق شروط قدرته."),
+            SetupRoleOption("serial_killer", "القاتل المتسلسل", "يلعب منفرداً ويسعى للفوز عبر القضاء على بقية اللاعبين."),
+            SetupRoleOption("arsonist", "الحارق", "يجهز لاعبين بالوقود ثم يشعلهم في الوقت المناسب."),
+            SetupRoleOption("avenger", "المنتقم", "يمتلك قدرة انتقامية عند تحقق شرطها في المباراة."),
+            SetupRoleOption("tanner", "الدباغ", "يسعى إلى تحقيق شرط فوزه الشخصي المرتبط بموته."),
+            SetupRoleOption("leader", "القائد", "يمتلك تأثيراً قيادياً خاصاً ضمن فريقه."),
+            SetupRoleOption("white_wolf", "المستذئب الأبيض", "مستذئب بقدرة خاصة تسمح له بتنفيذ هجوم منفصل في ليالٍ محددة.")
         )
     }
     var counts by remember(roomId) { mutableStateOf(roles.associate { it.key to it.defaultCount }) }
@@ -68,6 +70,7 @@ internal fun RoomRoleSetupPanel(roomId: String) {
     var loading by remember(roomId) { mutableStateOf(true) }
     var busy by remember(roomId) { mutableStateOf(false) }
     var notice by remember(roomId) { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf<SetupRoleOption?>(null) }
 
     LaunchedEffect(roomId) {
         loading = true
@@ -85,6 +88,17 @@ internal fun RoomRoleSetupPanel(roomId: String) {
         } finally {
             loading = false
         }
+    }
+
+    selectedRole?.let { role ->
+        AlertDialog(
+            onDismissRequest = { selectedRole = null },
+            title = { Text(role.label) },
+            text = { Text(role.description) },
+            confirmButton = {
+                TextButton(onClick = { selectedRole = null }) { Text("حسناً") }
+            }
+        )
     }
 
     Surface(
@@ -106,7 +120,11 @@ internal fun RoomRoleSetupPanel(roomId: String) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(option.label, color = Color.White)
+                    Column(Modifier.weight(1f).clickable { selectedRole = option }.padding(vertical = 4.dp)) {
+                        Text(option.label, color = Color.White)
+                        Text(option.description, color = Color(0xFFB8C7CE), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        Text("اضغط لمعرفة التفاصيل", color = Color(0xFFE7D6B8), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    }
                     Row {
                         TextButton(
                             enabled = !loading && !busy && (counts[option.key] ?: 0) > 0,
