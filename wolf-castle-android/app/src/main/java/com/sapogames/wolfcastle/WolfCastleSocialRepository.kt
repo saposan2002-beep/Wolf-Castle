@@ -237,7 +237,7 @@ class WolfCastleSocialRepository {
     ): String {
         requireSignedIn()
         require(name.trim().length in 2..40) { "اسم الغرفة يجب أن يتراوح بين حرفين و40 حرفاً." }
-        require(maxPlayers in 4..20) { "عدد المقاعد يجب أن يكون بين 4 و20." }
+        require(maxPlayers in 2..20) { "عدد المقاعد يجب أن يكون بين 2 و20." }
         require(discussionSeconds in 30..900) { "مدة النقاش غير صالحة." }
         require(votingSeconds in 10..300) { "مدة التصويت غير صالحة." }
         require(nightSeconds in 15..300) { "مدة الليل غير صالحة." }
