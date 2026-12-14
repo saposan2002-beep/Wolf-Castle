@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
+import io.livekit.android.ConnectOptions
 import io.livekit.android.room.Room
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
@@ -80,12 +81,17 @@ fun LobbyVoiceControls(roomId: String) {
                 val token = response.body<LiveKitTokenResponse>()
                 val room = LiveKit.create(context.applicationContext)
                 try {
-                    room.connect(token.url, token.token)
-                    room.localParticipant.setMicrophoneEnabled(true)
+                    room.connect(token.url, token.token, options = ConnectOptions(autoSubscribe = true))
+                    room.setSpeakerMute(false)
+                    val micStarted = room.localParticipant.setMicrophoneEnabled(true)
                     liveRoom = room
                     connected = true
-                    microphoneEnabled = true
-                    message = "الصوت متصل — يمكنك التحدث مع أعضاء الغرفة."
+                    microphoneEnabled = micStarted
+                    message = if (micStarted) {
+                        "الصوت متصل — يمكنك التحدث والاستماع إلى أعضاء الغرفة."
+                    } else {
+                        "اتصلت بالغرفة ويمكنك الاستماع، لكن تعذّر تشغيل الميكروفون. تحقق من إذن الميكروفون." 
+                    }
                 } catch (connectError: Exception) {
                     runCatching { room.disconnect() }
                     throw connectError
@@ -176,7 +182,8 @@ fun LobbyVoiceControls(roomId: String) {
                     scope.launch {
                         try {
                             val next = !microphoneEnabled
-                            liveRoom?.localParticipant?.setMicrophoneEnabled(next)
+                            val changed = liveRoom?.localParticipant?.setMicrophoneEnabled(next) ?: false
+                            if (!changed) error("تعذّر تغيير حالة الميكروفون.")
                             microphoneEnabled = next
                             message = if (next) "الميكروفون يعمل." else "الميكروفون مكتوم."
                         } catch (cancelled: CancellationException) {
