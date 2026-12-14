@@ -48,14 +48,14 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.flow.merge
 
-private val Night950 = Color(0xFF131E26)
-private val Night900 = Color(0xFF1B2B35)
-private val Surface800 = Color(0xFF172630)
-private val Violet = Color(0xFFB98545)
-private val Blue = Color(0xFF91A8B2)
-private val TextPrimary = Color(0xFFF1F5F6)
-private val TextSecondary = Color(0xFFB0C0C7)
-private val Border = Color(0xFF5A5145)
+private val Night950 = Color(0xFF0A0B15)
+private val Night900 = Color(0xFF090A14)
+private val Surface800 = Color(0xFF161424)
+private val Violet = Color(0xFFD5AD58)
+private val Blue = Color(0xFFB8AFC0)
+private val TextPrimary = Color(0xFFF0EDF4)
+private val TextSecondary = Color(0xFFB8B2C4)
+private val Border = Color(0xFF5A4930)
 
 private enum class AuthPage { LOGIN, REGISTER, RECOVERY }
 private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE, OFFLINE }
