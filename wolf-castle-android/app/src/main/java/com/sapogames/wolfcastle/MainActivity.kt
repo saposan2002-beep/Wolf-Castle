@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
@@ -58,7 +59,7 @@ private val TextSecondary = Color(0xFFB8B2C4)
 private val Border = Color(0xFF5A4930)
 
 private enum class AuthPage { LOGIN, REGISTER, RECOVERY }
-private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE, OFFLINE }
+private enum class HomeTab { HOME, ROOMS, FRIENDS, PROFILE, SETTINGS, OFFLINE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -401,6 +402,7 @@ private fun WolfCastleHome(
                         HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
                         HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
                         HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
+                        HomeTab.SETTINGS -> GameSettingsScreen()
                         else -> Unit
                     }
                 }
@@ -411,6 +413,7 @@ private fun WolfCastleHome(
             NavigationBarItem(selected = tab == HomeTab.ROOMS, onClick = { tab = HomeTab.ROOMS }, icon = { WolfCastleIcon(WolfIcon.CASTLE, Modifier.size(23.dp)) }, label = { Text("الغرف", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.FRIENDS, onClick = { tab = HomeTab.FRIENDS }, icon = { WolfCastleIcon(WolfIcon.FRIENDS, Modifier.size(23.dp)) }, label = { Text("الأصدقاء", fontSize = 10.sp) })
             NavigationBarItem(selected = tab == HomeTab.PROFILE, onClick = { tab = HomeTab.PROFILE }, icon = { WolfCastleIcon(WolfIcon.SHIELD, Modifier.size(23.dp)) }, label = { Text("ملفي", fontSize = 10.sp) })
+            NavigationBarItem(selected = tab == HomeTab.SETTINGS, onClick = { tab = HomeTab.SETTINGS }, icon = { WolfCastleIcon(WolfIcon.SETTINGS, Modifier.size(23.dp)) }, label = { Text("الإعدادات", fontSize = 10.sp) })
         }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
             Text(if (profile == null) "العودة إلى شاشة الدخول التجريبية" else "تسجيل الخروج", color = TextSecondary, fontSize = 11.sp)
@@ -418,6 +421,44 @@ private fun WolfCastleHome(
     }
 }
 
+@Composable
+private fun GameSettingsScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("wolf_castle_settings", android.content.Context.MODE_PRIVATE) }
+    var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.8f)) }
+    var musicVolume by remember { mutableFloatStateOf(prefs.getFloat("music_volume", 0.6f)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "ar") ?: "ar") }
+    var languageMenu by remember { mutableStateOf(false) }
+
+    Text("الإعدادات", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Text("تحكم في تفضيلات اللعبة على هذا الجهاز.", color = TextSecondary, fontSize = 12.sp)
+    Spacer(Modifier.height(18.dp))
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Surface800, border = BorderStroke(1.dp, Border)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("الصوت", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text("مستوى صوت المؤثرات", color = TextPrimary, fontSize = 13.sp)
+            Slider(value = effectsVolume, onValueChange = { effectsVolume = it; prefs.edit().putFloat("effects_volume", it).apply() }, valueRange = 0f..1f)
+            Text("${(effectsVolume * 100).toInt()}%", color = TextSecondary, fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("مستوى صوت الموسيقى", color = TextPrimary, fontSize = 13.sp)
+            Slider(value = musicVolume, onValueChange = { musicVolume = it; prefs.edit().putFloat("music_volume", it).apply() }, valueRange = 0f..1f)
+            Text("${(musicVolume * 100).toInt()}%", color = TextSecondary, fontSize = 11.sp)
+            Spacer(Modifier.height(18.dp))
+            Divider(color = Border.copy(alpha = .6f))
+            Spacer(Modifier.height(14.dp))
+            Text("اللغة", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (language == "ar") "العربية" else "English", color = TextPrimary) }
+            DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
+                DropdownMenuItem(text = { Text("العربية") }, onClick = { language = "ar"; prefs.edit().putString("language", language).apply(); languageMenu = false })
+                DropdownMenuItem(text = { Text("English") }, onClick = { language = "en"; prefs.edit().putString("language", language).apply(); languageMenu = false })
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("التفضيلات محفوظة محلياً. ربطها بتشغيل المؤثرات والموسيقى وتفعيل الترجمة الكاملة يتطلب استكمال محرك الصوت ونظام اللغات.", color = TextSecondary, fontSize = 10.sp)
+        }
+    }
+}
 @Composable
 private fun WolfCastleIconShowcase() {
     val entries = listOf(
