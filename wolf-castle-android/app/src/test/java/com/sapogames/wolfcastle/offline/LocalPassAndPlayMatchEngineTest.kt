@@ -115,7 +115,7 @@ class LocalPassAndPlayMatchEngineTest {
         state = engine.resolveNight(state)
         state = engine.beginVoting(state)
         state.livingPlayers.forEach { voter ->
-            state = engine.submitVote(state, voter.id, if (voter.id == "w") "v2" else "h")
+            state = engine.submitVote(state, voter.id, if (voter.id == "h") "w" else "h")
         }
         state = engine.resolveVote(state)
         assertEquals("h", state.pendingHunterId)
