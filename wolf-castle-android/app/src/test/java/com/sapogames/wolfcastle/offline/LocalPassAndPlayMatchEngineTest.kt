@@ -63,7 +63,7 @@ class LocalPassAndPlayMatchEngineTest {
         assertThrows(IllegalArgumentException::class.java) { engine.submitVote(state, "w1", "w1") }
         assertThrows(IllegalStateException::class.java) { engine.resolveVote(state) }
         state.livingPlayers.forEach { voter ->
-            val target = if (voter.id == "w1" || voter.id == "w2") "v2" else "w1"
+            val target = if (voter.id == "v2") "w1" else "v2"
             state = engine.submitVote(state, voter.id, target)
         }
         assertNull(state.nextVoter)
