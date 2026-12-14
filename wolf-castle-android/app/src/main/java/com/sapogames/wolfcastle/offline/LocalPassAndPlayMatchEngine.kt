@@ -74,7 +74,7 @@ class LocalPassAndPlayMatchEngine {
         val victimId = targetId?.takeUnless { it in state.protectedIds }
         val players = state.players.map { if (it.id == victimId) it.copy(isAlive = false) else it }
         val hunter = victimId?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
-        val winner = determineWinner(players)
+        val winner = if (hunter != null) null else determineWinner(players)
         val event = when {
             victimId == null && leaders.size > 1 -> "تعادل تصويت الذئاب؛ لم يخرج أحد."
             victimId == null && targetId != null -> "نجحت الحماية ولم يخرج أحد."
@@ -120,15 +120,15 @@ class LocalPassAndPlayMatchEngine {
         val eliminated = leaders.singleOrNull()
         val players = state.players.map { if (it.id == eliminated) it.copy(isAlive = false) else it }
         val hunter = eliminated?.takeIf { id -> state.players.first { it.id == id }.role == OfflineRole.HUNTER }
-        val winner = determineWinner(players)
+        val winner = if (hunter != null) null else determineWinner(players)
         val event = eliminated?.let { id -> "${state.players.first { it.id == id }.name} خرج بالتصويت." }
             ?: "تعادل التصويت؛ لم يخرج أحد."
         return state.copy(
             players = players,
             phase = if (winner != null || players.none { it.isAlive }) LocalMatchPhase.FINISHED
                 else if (hunter != null) LocalMatchPhase.VOTE else LocalMatchPhase.NIGHT,
-            day = if (winner == null) state.day + 1 else state.day,
-            votes = emptyMap(),
+            day = if (hunter == null && winner == null) state.day + 1 else state.day,
+            votes = if (hunter != null) state.votes else emptyMap(),
             pendingHunterId = hunter,
             winner = winner,
             log = state.log + event
@@ -143,10 +143,14 @@ class LocalPassAndPlayMatchEngine {
         require(target.id != hunterId) { "لا يمكن للصياد استهداف نفسه." }
         val players = state.players.map { if (it.id == targetId) it.copy(isAlive = false) else it }
         val winner = determineWinner(players)
+        val wasResolvingVote = state.phase == LocalMatchPhase.VOTE
         return state.copy(
             players = players,
             pendingHunterId = null,
-            phase = if (winner != null || players.none { it.isAlive }) LocalMatchPhase.FINISHED else state.phase,
+            phase = if (winner != null || players.none { it.isAlive }) LocalMatchPhase.FINISHED
+                else if (wasResolvingVote) LocalMatchPhase.NIGHT else state.phase,
+            day = if (wasResolvingVote && winner == null) state.day + 1 else state.day,
+            votes = if (wasResolvingVote) emptyMap() else state.votes,
             winner = winner,
             log = state.log + "${target.name} خرج بطلقة الصياد."
         )
