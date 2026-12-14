@@ -9,6 +9,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.realtime.Realtime
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Public mobile client only. The publishable key is supplied by the build environment;
@@ -27,6 +28,7 @@ object WolfCastleBackend {
                 host = "login"
                 flowType = FlowType.PKCE
             }
+            requestTimeout = 30.seconds
             install(Postgrest)
             install(Functions)
             install(Realtime)
