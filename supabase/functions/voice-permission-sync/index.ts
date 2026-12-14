@@ -47,6 +47,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   let sessionId = ''
+  let lockToken: string | null = null
 
   try {
     const suppliedSecret = req.headers.get('x-voice-sync-secret') ?? ''
@@ -62,6 +63,19 @@ Deno.serve(async (req) => {
     sessionId = typeof payload?.session_id === 'string' ? payload.session_id : ''
     const requestedOutboxId = Number(payload?.outbox_id)
     if (!sessionId) return json({ error: 'session_id_required' }, 400)
+
+    // Webhook deliveries and the scheduled retry can overlap. Claim this session
+    // before reading its outbox or touching LiveKit so older snapshots cannot win.
+    lockToken = crypto.randomUUID()
+    const { data: claimed, error: claimError } = await admin.rpc(
+      'claim_voice_permission_sync',
+      { p_session_id: sessionId, p_lock_token: lockToken },
+    )
+    if (claimError) throw claimError
+    if (claimed !== true) {
+      lockToken = null
+      return json({ ok: true, skipped: 'session_sync_in_progress' }, 202)
+    }
 
     const { data: pending, error: pendingError } = await admin
       .from('voice_permission_outbox')
@@ -159,7 +173,7 @@ Deno.serve(async (req) => {
     const message = String((error as Error)?.message ?? error)
     console.error('voice-permission-sync failed:', message)
 
-    if (sessionId) {
+    if (sessionId && lockToken) {
       const { data: pending } = await admin
         .from('voice_permission_outbox')
         .select('id, attempts')
@@ -179,5 +193,13 @@ Deno.serve(async (req) => {
     }
 
     return json({ error: 'voice_sync_failed', message }, 500)
+  } finally {
+    if (sessionId && lockToken) {
+      const { error: releaseError } = await admin.rpc(
+        'release_voice_permission_sync',
+        { p_session_id: sessionId, p_lock_token: lockToken },
+      )
+      if (releaseError) console.error('voice sync lock release failed:', releaseError.message)
+    }
   }
 })
