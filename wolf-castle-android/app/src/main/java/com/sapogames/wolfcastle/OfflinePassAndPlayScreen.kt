@@ -22,10 +22,10 @@ import com.sapogames.wolfcastle.offline.OfflineRole
 import com.sapogames.wolfcastle.offline.PassAndPlayEngine
 import com.sapogames.wolfcastle.offline.PassAndPlayState
 
-private val OfflineBackground = Color(0xFF131E26)
-private val OfflineCard = Color(0xFF172630)
-private val OfflineText = Color(0xFFB0C0C7)
-private val OfflineGold = Color(0xFFE7D6B8)
+private val OfflineBackground = Color(0xFF0A0B15)
+private val OfflineCard = Color(0xFF161424)
+private val OfflineText = Color(0xFFB8B2C4)
+private val OfflineGold = Color(0xFFD5AD58)
 
 @Composable
 internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "أنت") {
@@ -288,9 +288,9 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "
 @Composable
 private fun OfflineTargetRow(name: String, action: String, enabled: Boolean, onClick: () -> Unit) {
     Surface(
-        color = Color(0xFF21323D),
+        color = Color(0xFF161424),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0xFF5A5145))
+        border = BorderStroke(1.dp, Color(0xFF5A4930))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
