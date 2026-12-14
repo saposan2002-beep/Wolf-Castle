@@ -41,10 +41,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val CastleInk = Color(0xFF080914)
-private val CastleGold = Color(0xFFD8B65F)
+private val CastleInk = Color(0xFF0A0B15)
+private val CastleGold = Color(0xFFD5AD58)
 private val CastleCream = Color(0xFFF2E2B7)
-private val CastleMuted = Color(0xFFB7AFC4)
+private val CastleMuted = Color(0xFFB8B2C4)
 private val CastlePanel = Color(0xD9161425)
 
 @Composable
