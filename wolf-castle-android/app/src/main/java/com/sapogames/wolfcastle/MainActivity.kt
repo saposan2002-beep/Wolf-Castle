@@ -353,8 +353,15 @@ private fun WolfCastleHome(
     onProfileUpdated: (PlayerProfile) -> Unit = {}
 ) {
     var tab by remember { mutableStateOf(HomeTab.HOME) }
+    var isOnlineMatchActive by remember { mutableStateOf(false) }
 
-    WolfCastleAudio(scene = if (tab == HomeTab.HOME) WolfCastleAudioScene.LOBBY else WolfCastleAudioScene.STOP)
+    WolfCastleAudio(
+        scene = if (tab != HomeTab.OFFLINE && !isOnlineMatchActive) {
+            WolfCastleAudioScene.LOBBY
+        } else {
+            WolfCastleAudioScene.STOP
+        }
+    )
 
     Column(Modifier.fillMaxSize().background(Night950)) {
         when (tab) {
@@ -401,7 +408,10 @@ private fun WolfCastleHome(
                         Spacer(Modifier.height(20.dp))
                     }
                     when (tab) {
-                        HomeTab.ROOMS -> RoomsScreen(isAuthenticated = profile != null)
+                        HomeTab.ROOMS -> RoomsScreen(
+                            isAuthenticated = profile != null,
+                            onMatchActiveChanged = { isOnlineMatchActive = it }
+                        )
                         HomeTab.FRIENDS -> FriendsScreen(isAuthenticated = profile != null)
                         HomeTab.PROFILE -> ProfilePreview(profile, onProfileUpdated)
                         HomeTab.SETTINGS -> GameSettingsScreen()
@@ -611,7 +621,10 @@ private fun PreviewRoomCard(name: String, details: String, status: String) {
 }
 
 @Composable
-private fun RoomsScreen(isAuthenticated: Boolean) {
+private fun RoomsScreen(
+    isAuthenticated: Boolean,
+    onMatchActiveChanged: (Boolean) -> Unit
+) {
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
     var rooms by remember { mutableStateOf<List<PublicRoom>>(emptyList()) }
@@ -633,6 +646,13 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     var showCreate by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeGameSessionId != null) {
+        onMatchActiveChanged(activeGameSessionId != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onMatchActiveChanged(false) }
+    }
 
     suspend fun refresh() {
         loading = true
