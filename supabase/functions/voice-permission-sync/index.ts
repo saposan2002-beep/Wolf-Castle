@@ -208,21 +208,33 @@ Deno.serve(async (req) => {
     console.error('voice-permission-sync failed:', message)
 
     if (sessionId && lockToken) {
-      const { data: pending } = await admin
-        .from('voice_permission_outbox')
-        .select('id, attempts')
-        .eq('session_id', sessionId)
-        .is('processed_at', null)
-        .limit(100)
+      // Do not let an expired worker mutate retry metadata after another worker
+      // has acquired the session lease.
+      let stillOwnsLock = false
+      try {
+        await renewLock()
+        stillOwnsLock = true
+      } catch (lockError) {
+        console.error('voice sync retry bookkeeping skipped after lease loss:', String(lockError))
+      }
 
-      for (const event of pending ?? []) {
-        await admin
+      if (stillOwnsLock) {
+        const { data: pending } = await admin
           .from('voice_permission_outbox')
-          .update({
-            attempts: (event.attempts ?? 0) + 1,
-            last_error: message.slice(0, 1000),
-          })
-          .eq('id', event.id)
+          .select('id, attempts')
+          .eq('session_id', sessionId)
+          .is('processed_at', null)
+          .limit(100)
+
+        for (const event of pending ?? []) {
+          await admin
+            .from('voice_permission_outbox')
+            .update({
+              attempts: (event.attempts ?? 0) + 1,
+              last_error: message.slice(0, 1000),
+            })
+            .eq('id', event.id)
+        }
       }
     }
 
