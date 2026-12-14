@@ -94,6 +94,10 @@ fun GameDiscussionVoiceControls(
 
     val playerCanSpeakInPhase = phase == "finished" || (phase == "day" && isAlive)
 
+    // Event collectors outlive phase recompositions; always consult the latest game state.
+    val latestPhase by rememberUpdatedState(phase)
+    val latestIsAlive by rememberUpdatedState(isAlive)
+
     fun connectVoice() {
         if (loading || connected) return
         scope.launch {
@@ -260,9 +264,12 @@ fun GameDiscussionVoiceControls(
                             }
                         ).body<GameVoiceSyncResponse>()
                         if (!syncResult.ok) error("تعذر تحديث صلاحيات الصوت بعد إعادة الاتصال.")
-                        serverAllowsPublish = syncResult.can_publish && playerCanSpeakInPhase
-                        lastSyncedPhase = phase
-                        lastSyncedAlive = isAlive
+                        val currentPhase = latestPhase
+                        val currentIsAlive = latestIsAlive
+                        val canSpeakNow = currentPhase == "finished" || (currentPhase == "day" && currentIsAlive)
+                        serverAllowsPublish = syncResult.can_publish && canSpeakNow
+                        lastSyncedPhase = currentPhase
+                        lastSyncedAlive = currentIsAlive
                         microphoneEnabled = false
                         message = if (serverAllowsPublish) {
                             "عاد الاتصال. الميكروفون مكتوم؛ يمكنك تشغيله عند الحاجة."
