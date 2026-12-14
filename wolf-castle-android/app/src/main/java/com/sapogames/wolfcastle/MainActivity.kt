@@ -696,9 +696,16 @@ private fun RoomsScreen(
     LaunchedEffect(isAuthenticated) { if (isAuthenticated) refresh() }
     LaunchedEffect(activeRoom?.id) {
         val roomId = activeRoom?.id ?: return@LaunchedEffect
+        // The room owner is immutable; read it once instead of querying /rooms on every poll.
+        try {
+            isRoomHost = repository.isRoomHost(roomId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            notice = userFacingError(error)
+        }
         while (true) {
             try {
-                isRoomHost = repository.isRoomHost(roomId)
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
@@ -708,7 +715,7 @@ private fun RoomsScreen(
             } catch (error: Exception) {
                 notice = userFacingError(error)
             }
-            delay(3000)
+            delay(5000)
         }
     }
     Text("الغرف", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
