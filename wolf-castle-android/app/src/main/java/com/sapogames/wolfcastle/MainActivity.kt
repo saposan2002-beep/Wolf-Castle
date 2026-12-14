@@ -2,6 +2,7 @@ package com.sapogames.wolfcastle
 
 import android.os.Bundle
 import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -65,10 +66,40 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WolfCastleBackend.handleAuthIntent(intent)
+        val crashFile = CrashDiagnostics.lastCrashFile(this)
         setContent {
+            var showCrashReport by remember { mutableStateOf(crashFile != null) }
             CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Night950, surface = Surface800)) {
                     WolfCastleApp()
+                    if (showCrashReport && crashFile != null) {
+                        AlertDialog(
+                            onDismissRequest = { showCrashReport = false },
+                            title = { Text("تم رصد إغلاق غير متوقع") },
+                            text = { Text("احتفظ التطبيق بتقرير تقني محلي عن آخر إغلاق. أرسله لنا بعد إعادة تجربة بدء المباراة حتى نحدد سبب المشكلة. لا يُرسل التقرير تلقائياً.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            this@MainActivity,
+                                            "${BuildConfig.APPLICATION_ID}.diagnostics",
+                                            crashFile
+                                        )
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        startActivity(Intent.createChooser(shareIntent, "إرسال تقرير عطل قلعة الذئب"))
+                                    }
+                                    showCrashReport = false
+                                }) { Text("مشاركة التقرير") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showCrashReport = false }) { Text("لاحقاً") }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -631,6 +662,7 @@ private fun RoomsScreen(
 ) {
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
+    val diagnosticContext = LocalContext.current
     var rooms by remember { mutableStateOf<List<PublicRoom>>(emptyList()) }
     var roomName by remember { mutableStateOf("") }
     var createLocked by remember { mutableStateOf(false) }
@@ -806,11 +838,15 @@ private fun RoomsScreen(
                             scope.launch {
                                 loading = true
                                 try {
-                                    activeGameSessionId = repository.startGame(room.id)
+                                    CrashDiagnostics.record(diagnosticContext, "START_GAME tapped; roomId=${room.id}")
+                                    val startedSessionId = repository.startGame(room.id)
+                                    CrashDiagnostics.record(diagnosticContext, "START_GAME RPC succeeded; sessionId=${startedSessionId}")
+                                    activeGameSessionId = startedSessionId
                                     notice = ""
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (e: Exception) {
+                                    CrashDiagnostics.record(diagnosticContext, "START_GAME failed: ${e::class.java.name}: ${e.message}")
                                     notice = userFacingError(e)
                                 } finally {
                                     loading = false
@@ -1441,6 +1477,7 @@ private fun GameSessionScreen(
 ) {
     val repository = remember { WolfCastleSocialRepository() }
     val scope = rememberCoroutineScope()
+    val diagnosticContext = LocalContext.current
     val myUserId = remember { runCatching { repository.currentUserId() }.getOrDefault("") }
     var game by remember(sessionId) { mutableStateOf<GameSessionState?>(null) }
     var roster by remember(sessionId) { mutableStateOf<List<SessionPlayerRow>>(emptyList()) }
@@ -1474,9 +1511,12 @@ private fun GameSessionScreen(
     }
 
     suspend fun refreshAuthoritativeSnapshot() = snapshotMutex.withLock {
+        var diagnosticStage = "begin"
         try {
+            CrashDiagnostics.record(diagnosticContext, "GAME_SCREEN refresh begin; sessionId=${sessionId}")
             val previousPhase = game?.phase
             val previousAliveIds = roster.filter { it.alive }.map { it.userId }.toSet()
+            diagnosticStage = "load game_sessions"
             var freshGame = repository.loadGameSession(sessionId)
             val phaseDeadline = runCatching {
                 freshGame.phaseEndsAt?.let {
@@ -1500,6 +1540,7 @@ private fun GameSessionScreen(
                 freshGame = repository.loadGameSession(sessionId)
             }
             game = freshGame
+            diagnosticStage = "load session_players"
             val freshRoster = repository.loadSessionPlayers(sessionId)
             val freshAliveIds = freshRoster.filter { it.alive }.map { it.userId }.toSet()
             val newlyDead = previousAliveIds - freshAliveIds
@@ -1507,15 +1548,21 @@ private fun GameSessionScreen(
                 deathRevealToken = "${freshGame.roundNo}:${newlyDead.sorted().joinToString(",")}"
             }
             roster = freshRoster
+            diagnosticStage = "load game_events"
             gameEvents = repository.loadGameEvents(sessionId)
+            diagnosticStage = "load player profiles"
             playerProfiles = repository.findPlayersByIds(freshRoster.map { it.userId }).associateBy { it.id }
+            diagnosticStage = "load private role"
             val roleData = repository.loadMyRole(sessionId)
             myRole = roleData?.get("role")?.toString()?.trim('"')
             myRoleTargetId = roleData?.get("target")?.toString()?.trim('"')
+            diagnosticStage = "complete"
+            CrashDiagnostics.record(diagnosticContext, "GAME_SCREEN refresh completed; phase=${freshGame.phase}; players=${freshRoster.size}")
             notice = ""
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
+            CrashDiagnostics.record(diagnosticContext, "GAME_SCREEN refresh failed at ${diagnosticStage}: ${e::class.java.name}: ${e.message}")
             notice = userFacingError(e)
         }
     }
