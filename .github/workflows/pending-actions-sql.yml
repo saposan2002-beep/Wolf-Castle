@@ -11,6 +11,7 @@ on:
       - supabase/migrations/20261214090000_add_leader_tiebreak_resolution.sql
       - supabase/migrations/20261214100000_expose_guardian_angel_target.sql
       - supabase/migrations/20261214120000_resume_expired_pending_actions.sql
+      - supabase/migrations/20261214140000_serialize_room_setup_with_start.sql
       - tests/sql/**
       - .github/workflows/pending-actions-sql.yml
 
@@ -54,6 +55,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214090000_add_leader_tiebreak_resolution.sql
       - name: Apply pending-action timeout and phase-resume migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214120000_resume_expired_pending_actions.sql
+      - name: Apply room setup serialization migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261214140000_serialize_room_setup_with_start.sql
       - name: Run authorization, hunter/avenger, and timeout assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/pending-actions.test.sql
       - name: Run leader tiebreak end-to-end assertions
