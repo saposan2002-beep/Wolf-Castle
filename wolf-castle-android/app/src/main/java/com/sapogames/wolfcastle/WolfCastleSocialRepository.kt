@@ -63,6 +63,25 @@ private data class JoinRoomParams(
 )
 
 @Serializable
+data class RoomInviteRow(
+    val id: String,
+    @SerialName("room_id") val roomId: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("expires_at") val expiresAt: String
+)
+
+@Serializable
+private data class SendRoomInviteParams(
+    @SerialName("p_room_id") val roomId: String,
+    @SerialName("p_receiver_id") val receiverId: String
+)
+
+@Serializable
+private data class AcceptRoomInviteParams(
+    @SerialName("p_invite_id") val inviteId: String
+)
+
+@Serializable
 private data class RoomIdParams(@SerialName("p_room_id") val roomId: String)
 
 @Serializable
@@ -239,6 +258,33 @@ class WolfCastleSocialRepository {
     suspend fun leaveRoom(roomId: String) {
         requireSignedIn()
         client.postgrest.rpc("leave_room", RoomIdParams(roomId))
+    }
+
+    suspend fun sendRoomInvite(roomId: String, friendId: String): String {
+        requireSignedIn()
+        return client.postgrest.rpc(
+            "send_room_invite",
+            SendRoomInviteParams(roomId, friendId)
+        ).decodeAs<String>()
+    }
+
+    suspend fun loadIncomingRoomInvites(): List<RoomInviteRow> {
+        val userId = requireSignedIn()
+        return client.from("room_invites").select {
+            filter { eq("receiver_id", userId) }
+        }.decodeList<RoomInviteRow>().filter { invite ->
+            runCatching {
+                java.time.OffsetDateTime.parse(invite.expiresAt).isAfter(java.time.OffsetDateTime.now())
+            }.getOrDefault(false)
+        }
+    }
+
+    suspend fun acceptRoomInvite(inviteId: String): PublicRoom {
+        requireSignedIn()
+        return client.postgrest.rpc(
+            "join_room_with_invitation",
+            AcceptRoomInviteParams(inviteId)
+        ).decodeList<PublicRoom>().single()
     }
 
     suspend fun setRoomReady(roomId: String, ready: Boolean) {
