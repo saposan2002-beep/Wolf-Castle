@@ -146,10 +146,10 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit) {
                     }
                 } else when (game.phase) {
                     LocalMatchPhase.NIGHT -> {
-                        val actor = game.nextNightActor
+                        val actor = game.nextNightPlayer
                         when {
                             privateFeedback != null -> {
-                                Text("نتيجة دورك السري", color = OfflineGold, fontWeight = FontWeight.Bold)
+                                Text("تم إنهاء دورك السري", color = OfflineGold, fontWeight = FontWeight.Bold)
                                 Text(privateFeedback!!, color = Color(0xFFFFD38A), fontSize = 16.sp)
                                 Spacer(Modifier.weight(1f))
                                 Button(
@@ -164,6 +164,22 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit) {
                                 Button(onClick = { nightActionReady = true }, modifier = Modifier.fillMaxWidth()) {
                                     Text("أنا ${actor.name} — ابدأ دوري")
                                 }
+                            }
+                            actor != null && !hasNightAction(actor.role) -> {
+                                Text("دور ${actor.name} · ${roleName(actor.role)}", color = OfflineGold, fontWeight = FontWeight.Bold)
+                                Text("لا يملك دورك فعلاً ليلياً. أخفِ الشاشة ومرّر الهاتف للاعب التالي.", color = OfflineText)
+                                Spacer(Modifier.weight(1f))
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            match = matchEngine.skipNightTurn(game, actor.id)
+                                            privateFeedback = "لا تملك فعلاً ليلياً هذه الليلة."
+                                            nightActionReady = false
+                                            error = ""
+                                        }.onFailure { error = it.message ?: "تعذر إنهاء دورك." }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("إخفاء الدور وتمرير الهاتف") }
                             }
                             actor != null -> {
                                 Text("دور ${actor.name} · ${roleName(actor.role)}", color = OfflineGold, fontWeight = FontWeight.Bold)
@@ -186,7 +202,7 @@ internal fun OfflinePassAndPlayScreen(onBack: () -> Unit) {
                                 }
                             }
                             else -> {
-                                Text("اكتملت الأفعال الليلية لجميع أصحاب القدرات.", color = OfflineText)
+                                Text("انتهى دور كل لاعب حي خلال الليل.", color = OfflineText)
                                 Text("عند الضغط على الزر ستُحسم هجمات الذئاب والحماية وتظهر نتيجة الليل.", color = OfflineText, fontSize = 12.sp)
                                 Spacer(Modifier.weight(1f))
                                 Button(
@@ -330,3 +346,7 @@ private fun actionName(role: OfflineRole) = when (role) {
     OfflineRole.DOCTOR, OfflineRole.BODYGUARD -> "حماية"
     else -> "اختيار"
 }
+
+private fun hasNightAction(role: OfflineRole) = role in setOf(
+    OfflineRole.WEREWOLF, OfflineRole.SEER, OfflineRole.DOCTOR, OfflineRole.BODYGUARD
+)
