@@ -24,6 +24,31 @@ do $$ begin
     if sqlerrm = 'stranger unexpectedly accepted invite' then raise; end if;
   end;
 end $$;
+
+-- A room member cannot invite a non-friend.
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $ begin
+  begin
+    perform public.send_room_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '33333333-3333-4333-8333-333333333333');
+    raise exception 'non-friend invitation unexpectedly sent';
+  exception when others then
+    if sqlerrm = 'non-friend invitation unexpectedly sent' then raise; end if;
+  end;
+end $;
+
+-- A friend who is not a member of the room cannot send an invitation from it.
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $ begin
+  begin
+    perform public.send_room_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '11111111-1111-4111-8111-111111111111');
+    raise exception 'non-member invitation unexpectedly sent';
+  exception when others then
+    if sqlerrm = 'non-member invitation unexpectedly sent' then raise; end if;
+  end;
+end $;
+
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$ declare joined record; begin
   select * into joined from public.join_room_with_invitation((select id from room_invites where receiver_id='22222222-2222-4222-8222-222222222222'));
