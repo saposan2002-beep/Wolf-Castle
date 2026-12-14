@@ -99,7 +99,6 @@ $noise_assert$;
 
 SELECT 'voice permission outbox tests passed' AS result;
 
-
 DO $retry_schedule_assert$
 BEGIN
   IF NOT EXISTS (
@@ -117,7 +116,6 @@ BEGIN
 END
 $retry_schedule_assert$;
 
-
 DO $dispatcher_assert$
 DECLARE queued_count integer; request_count integer;
 BEGIN
@@ -131,3 +129,48 @@ BEGIN
   END IF;
 END
 $dispatcher_assert$;
+
+-- A second worker cannot claim the same session while the first is active.
+DO $worker_lock_assert$
+DECLARE first_token uuid := gen_random_uuid(); second_token uuid := gen_random_uuid();
+BEGIN
+  IF NOT public.claim_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', first_token
+  ) THEN
+    RAISE EXCEPTION 'first worker should acquire the session lock';
+  END IF;
+
+  IF public.claim_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', second_token
+  ) THEN
+    RAISE EXCEPTION 'overlapping worker must not acquire an active session lock';
+  END IF;
+
+  IF NOT public.release_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', first_token
+  ) THEN
+    RAISE EXCEPTION 'lock owner should be able to release its lock';
+  END IF;
+
+  IF NOT public.claim_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', second_token
+  ) THEN
+    RAISE EXCEPTION 'next worker should acquire the lock after release';
+  END IF;
+
+  IF public.release_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', first_token
+  ) THEN
+    RAISE EXCEPTION 'an old lock token must not release a newer worker lock';
+  END IF;
+
+  PERFORM public.release_voice_permission_sync(
+    'a1000000-0000-4000-8000-000000000001', second_token
+  );
+
+  IF has_function_privilege('anon','public.claim_voice_permission_sync(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.release_voice_permission_sync(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not claim or release internal worker locks';
+  END IF;
+END
+$worker_lock_assert$;
