@@ -44,6 +44,7 @@ import androidx.core.content.ContextCompat
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
+import io.livekit.android.ConnectOptions
 import io.livekit.android.room.Room
 import io.livekit.android.events.RoomEvent
 import kotlinx.coroutines.CancellationException
@@ -114,7 +115,8 @@ fun GameDiscussionVoiceControls(
                 val token = response.body<GameVoiceTokenResponse>()
                 val room = LiveKit.create(context.applicationContext)
                 try {
-                    room.connect(token.url, token.token)
+                    room.connect(token.url, token.token, options = ConnectOptions(autoSubscribe = true))
+                    room.setSpeakerMute(false)
                     // The join token is listener-only. Ask the authenticated server to
                     // grant the current DB-derived permission after this participant exists.
                     val syncResult = WolfCastleBackend.client.functions.invoke(
