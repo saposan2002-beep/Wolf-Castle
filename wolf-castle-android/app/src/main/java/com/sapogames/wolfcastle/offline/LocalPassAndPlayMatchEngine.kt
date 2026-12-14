@@ -40,6 +40,7 @@ class LocalPassAndPlayMatchEngine {
         val actor = state.livingPlayers.firstOrNull { it.id == actorId } ?: error("اللاعب غير حي أو غير موجود")
         val target = state.livingPlayers.firstOrNull { it.id == targetId } ?: error("الهدف غير صالح")
         require(actor.id != target.id) { "لا يمكنك اختيار نفسك" }
+        require(state.nextNightPlayer?.id == actorId) { "يجب تمرير الهاتف حسب ترتيب اللاعبين." }
         require(actor.role in NIGHT_ACTION_ROLES) { "هذا الدور لا يملك فعلاً ليلياً." }
         require(actor.id !in state.nightActionActors) { "نفذت فعلك الليلي بالفعل." }
         if (actor.role == OfflineRole.WEREWOLF) {
@@ -62,6 +63,7 @@ class LocalPassAndPlayMatchEngine {
     fun skipNightTurn(state: LocalMatchState, actorId: String): LocalMatchState {
         check(state.phase == LocalMatchPhase.NIGHT && state.winner == null)
         val actor = state.livingPlayers.firstOrNull { it.id == actorId } ?: error("اللاعب غير حي أو غير موجود")
+        require(state.nextNightPlayer?.id == actorId) { "يجب تمرير الهاتف حسب ترتيب اللاعبين." }
         require(actor.role !in NIGHT_ACTION_ROLES) { "هذا الدور يملك فعلاً ليلياً ويجب أن ينفذه." }
         require(actor.id !in state.nightActionActors) { "أنهيت دورك الليلي بالفعل." }
         return state.copy(nightActionActors = state.nightActionActors + actorId)
@@ -109,6 +111,7 @@ class LocalPassAndPlayMatchEngine {
     fun submitVote(state: LocalMatchState, voterId: String, targetId: String): LocalMatchState {
         check(state.phase == LocalMatchPhase.VOTE && state.winner == null)
         check(state.pendingHunterId == null) { "يجب حل فعل الصياد أولاً." }
+        require(state.nextVoter?.id == voterId) { "يجب تمرير الهاتف حسب ترتيب التصويت." }
         require(state.livingPlayers.any { it.id == voterId }) { "المصوّت غير حي أو غير موجود" }
         require(state.livingPlayers.any { it.id == targetId }) { "الهدف غير صالح" }
         require(voterId != targetId) { "لا يمكنك التصويت ضد نفسك" }
