@@ -622,6 +622,10 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
     var isRoomHost by remember(activeRoom?.id) { mutableStateOf(false) }
     var lobbyMembers by remember { mutableStateOf<List<RoomMemberRow>>(emptyList()) }
     var lobbyProfiles by remember { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
+    var roomFriends by remember { mutableStateOf<List<SocialPlayer>>(emptyList()) }
+    var showInviteFriends by remember { mutableStateOf(false) }
+    var incomingRoomInvites by remember { mutableStateOf<List<RoomInviteRow>>(emptyList()) }
+    var inviteSenders by remember { mutableStateOf<Map<String, SocialPlayer>>(emptyMap()) }
     var lobbyBusy by remember { mutableStateOf(false) }
     var activeGameSessionId by remember { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
@@ -632,7 +636,9 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         loading = true
         try {
             rooms = repository.listPublicRooms()
-            notice = if (rooms.isEmpty()) "لا توجد غرف عامة مفتوحة حالياً." else ""
+            incomingRoomInvites = repository.loadIncomingRoomInvites()
+            inviteSenders = repository.findPlayersByIds(incomingRoomInvites.map { it.senderId }).associateBy { it.id }
+            notice = if (rooms.isEmpty() && incomingRoomInvites.isEmpty()) "لا توجد غرف عامة أو دعوات جديدة حالياً." else ""
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -664,6 +670,7 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
+                roomFriends = repository.loadFriends()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -704,6 +711,12 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 Spacer(Modifier.height(14.dp))
                 Text("أعضاء الغرفة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("${lobbyMembers.count { it.isReady }} / ${lobbyMembers.size} جاهزون", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showInviteFriends = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !lobbyBusy && lobbyMembers.size < room.maxPlayers
+                ) { Text("دعوة صديق إلى الغرفة") }
                 lobbyMembers.forEach { member ->
                     val player = lobbyProfiles[member.userId]
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -803,6 +816,42 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
                 ) { Text("مغادرة الغرفة", color = TextPrimary) }
             }
         }
+        if (showInviteFriends) {
+            AlertDialog(
+                onDismissRequest = { showInviteFriends = false },
+                title = { Text("دعوة صديق") },
+                text = {
+                    Column {
+                        if (roomFriends.isEmpty()) {
+                            Text("لا توجد قائمة أصدقاء متاحة حالياً. أضف صديقاً أولاً.", color = TextSecondary)
+                        } else {
+                            roomFriends.forEach { friend ->
+                                TextButton(
+                                    onClick = {
+                                        showInviteFriends = false
+                                        scope.launch {
+                                            lobbyBusy = true
+                                            try {
+                                                repository.sendRoomInvite(room.id, friend.id)
+                                                notice = "تم إرسال دعوة إلى ${friend.displayName}. ستبقى صالحة لمدة 24 ساعة."
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (e: Exception) {
+                                                notice = userFacingError(e)
+                                            } finally {
+                                                lobbyBusy = false
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("${friend.avatarEmoji}  ${friend.displayName}") }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showInviteFriends = false }) { Text("إغلاق") } }
+            )
+        }
         return
     }
 
@@ -819,7 +868,44 @@ private fun RoomsScreen(isAuthenticated: Boolean) {
         Spacer(Modifier.height(10.dp))
         Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
     }
-    Spacer(Modifier.height(10.dp))
+    if (incomingRoomInvites.isNotEmpty()) {
+        Text("دعوات الغرف الواردة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        incomingRoomInvites.forEach { invite ->
+            Surface(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Surface800,
+                border = BorderStroke(1.dp, Border)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    val senderName = inviteSenders[invite.senderId]?.displayName ?: "صديق"
+                    Text("دعوة من $senderName", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("يمكنك دخول الغرفة بهذه الدعوة دون كلمة المرور.", color = TextSecondary, fontSize = 11.sp)
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                try {
+                                    activeRoom = repository.acceptRoomInvite(invite.id)
+                                    incomingRoomInvites = incomingRoomInvites.filterNot { it.id == invite.id }
+                                    notice = "تم قبول الدعوة والانضمام إلى الغرفة."
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (e: Exception) {
+                                    notice = userFacingError(e)
+                                } finally {
+                                    loading = false
+                                }
+                            }
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("قبول الدعوة والانضمام") }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
     Text("الغرف العامة المتاحة", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     rooms.forEach { room ->
         Surface(
