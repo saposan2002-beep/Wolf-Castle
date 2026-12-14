@@ -49,6 +49,16 @@ Deno.serve(async (req) => {
   let sessionId = ''
   let lockToken: string | null = null
 
+  const renewLock = async () => {
+    if (!sessionId || !lockToken) throw new Error('Voice sync lock is not held')
+    const { data, error } = await admin.rpc('renew_voice_permission_sync', {
+      p_session_id: sessionId,
+      p_lock_token: lockToken,
+    })
+    if (error) throw error
+    if (data !== true) throw new Error('Voice sync lock was lost; retry required')
+  }
+
   try {
     const suppliedSecret = req.headers.get('x-voice-sync-secret') ?? ''
     const { data: expectedSecret, error: secretError } =
@@ -93,6 +103,28 @@ Deno.serve(async (req) => {
     }
 
     const roomService = new RoomServiceClient(`https://${livekitHost}`, livekitKey, livekitSecret)
+    await renewLock()
+
+    // No active room is safe to drain: join tokens are listener-only, and each
+    // joining client requests a fresh server-side permission sync after joining.
+    const rooms = await roomService.listRooms([sessionId])
+    if (!rooms.some((room) => room.name === sessionId)) {
+      await renewLock()
+    const ids = pending.map((event) => event.id)
+      const { error: ackError } = await admin
+        .from('voice_permission_outbox')
+        .update({ processed_at: new Date().toISOString(), last_error: null })
+        .in('id', ids)
+      if (ackError) throw ackError
+      return json({
+        ok: true,
+        processed: ids.length,
+        requested_outbox_id: Number.isFinite(requestedOutboxId) ? requestedOutboxId : null,
+        skipped: 'livekit_room_not_active',
+        participants: 0,
+      })
+    }
+
     let synchronized = false
     let finalPhase = ''
     let finalParticipantCount = 0
@@ -100,6 +132,7 @@ Deno.serve(async (req) => {
     // A concurrent phase/death update can race with LiveKit's HTTP API. Re-read
     // state after applying permissions and repeat until the applied snapshot is current.
     for (let attempt = 0; attempt < 4; attempt++) {
+      await renewLock()
       const [{ data: session, error: sessionError }, { data: players, error: playersError }] =
         await Promise.all([
           admin.from('game_sessions').select('id, phase').eq('id', sessionId).maybeSingle(),
@@ -115,6 +148,7 @@ Deno.serve(async (req) => {
       const playerById = new Map(players.map((player) => [player.user_id, player]))
 
       for (const participant of participants) {
+        await renewLock()
         const player = playerById.get(participant.identity)
         if (!player) {
           await roomService.removeParticipant(sessionId, participant.identity)
