@@ -67,7 +67,6 @@ Deno.serve(async (req) => {
     const me = players?.find((p) => p.user_id === user.id)
     if (!sess || !me || !players) return json({ error: 'forbidden' }, 403)
 
-    const canSpeak = (alive: boolean) => sess.phase === 'finished' || (sess.phase === 'day' && alive)
     const bad = await verifyLivekit(url, key, secret)
     if (bad) return json({ error: bad }, 500)
 
