@@ -28,10 +28,10 @@ private val OfflineText = Color(0xFFB0C0C7)
 private val OfflineGold = Color(0xFFE7D6B8)
 
 @Composable
-internal fun OfflinePassAndPlayScreen(onBack: () -> Unit) {
+internal fun OfflinePassAndPlayScreen(onBack: () -> Unit, playerName: String = "أنت") {
     val setupEngine = remember { PassAndPlayEngine() }
     val matchEngine = remember { LocalPassAndPlayMatchEngine() }
-    var namesText by remember { mutableStateOf("لاعب 1\nلاعب 2\nلاعب 3\nلاعب 4\nلاعب 5\nلاعب 6") }
+    var namesText by remember(playerName) { mutableStateOf(listOf(playerName.trim().replace("\n", " ").ifBlank { "لاعب 1" }, "لاعب 2", "لاعب 3", "لاعب 4", "لاعب 5", "لاعب 6").joinToString("\n")) }
     var setup by remember { mutableStateOf<PassAndPlayState?>(null) }
     var match by remember { mutableStateOf<LocalMatchState?>(null) }
     var error by remember { mutableStateOf("") }
