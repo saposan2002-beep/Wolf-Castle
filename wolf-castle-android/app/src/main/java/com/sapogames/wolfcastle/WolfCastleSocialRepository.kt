@@ -66,6 +66,9 @@ private data class JoinRoomParams(
 private data class RoomIdParams(@SerialName("p_room_id") val roomId: String)
 
 @Serializable
+private data class RoomSetupIdParams(@SerialName("p_room") val roomId: String)
+
+@Serializable
 private data class RoomHostRow(@SerialName("host_id") val hostId: String)
 
 @Serializable
@@ -264,7 +267,7 @@ class WolfCastleSocialRepository {
 
     suspend fun loadRoomSetup(roomId: String): JsonObject {
         requireSignedIn()
-        return client.postgrest.rpc("get_room_setup", RoomIdParams(roomId)).decodeAs<JsonObject>()
+        return client.postgrest.rpc("get_room_setup", RoomSetupIdParams(roomId)).decodeAs<JsonObject>()
     }
 
     suspend fun saveRoomSetup(roomId: String, randomMode: Boolean, counts: JsonObject): JsonObject {
