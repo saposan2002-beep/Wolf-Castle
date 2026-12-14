@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,8 @@ import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import io.livekit.android.events.RoomEvent
+import io.livekit.android.events.collect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -110,6 +113,38 @@ fun LobbyVoiceControls(roomId: String) {
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) connectVoice()
         else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // Keep lobby audio predictable across transport interruptions. LiveKit may
+    // restore the room automatically; require an explicit mic re-enable afterward.
+    LaunchedEffect(liveRoom) {
+        val room = liveRoom ?: return@LaunchedEffect
+        room.events.collect { event ->
+            when (event) {
+                is RoomEvent.Reconnecting -> {
+                    try {
+                        room.localParticipant.setMicrophoneEnabled(false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The transport is already reconnecting; keep the UI fail-closed.
+                    }
+                    microphoneEnabled = false
+                    message = "انقطع الاتصال مؤقتاً؛ تم كتم الميكروفون أثناء إعادة الاتصال."
+                }
+                is RoomEvent.Reconnected -> {
+                    microphoneEnabled = false
+                    message = "عاد الاتصال بالغرفة. الميكروفون مكتوم؛ يمكنك تشغيله عند الحاجة."
+                }
+                is RoomEvent.Disconnected -> {
+                    microphoneEnabled = false
+                    connected = false
+                    liveRoom = null
+                    message = "انقطع الاتصال الصوتي بالغرفة. يمكنك إعادة الاتصال."
+                }
+                else -> Unit
+            }
+        }
     }
 
     val latestRoom by rememberUpdatedState(liveRoom)
