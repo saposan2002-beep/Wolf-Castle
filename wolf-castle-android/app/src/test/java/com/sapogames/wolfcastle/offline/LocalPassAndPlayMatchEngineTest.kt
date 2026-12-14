@@ -42,7 +42,7 @@ class LocalPassAndPlayMatchEngineTest {
         val state = engine.start(players())
         assertThrows(IllegalStateException::class.java) { engine.resolveNight(state) }
         val afterWolf = engine.submitNightAction(state, "w1", "v1")
-        assertEquals("w2", afterWolf.nextNightActor?.id)
+        assertEquals("w2", afterWolf.nextNightPlayer?.id)
     }
 
     @Test
