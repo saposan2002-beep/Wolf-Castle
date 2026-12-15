@@ -1047,29 +1047,47 @@ private fun RoomsScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = roomName.trim().length in 2..40 && (!createLocked || createPassword.length in 4..64),
+                    enabled = !loading && roomName.trim().length in 2..40 && (!createLocked || createPassword.length in 4..64),
                     onClick = {
-                        showCreate = false
                         scope.launch {
                             loading = true
+                            CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM tapped")
                             try {
-                                val id = repository.createRoom(
-                                    roomName,
-                                    password = if (createLocked) createPassword else null
-                                )
+                                CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM rpc started")
+                                val id = kotlinx.coroutines.withTimeout(30_000L) {
+                                    repository.createRoom(
+                                        roomName,
+                                        password = if (createLocked) createPassword else null
+                                    )
+                                }
+                                CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM rpc completed")
                                 // create_room_with_options already inserts the host into room_members.
                                 activeRoom = PublicRoom(id, roomName.trim(), "أنت", 1, 12, "waiting", createLocked)
+                                showCreate = false
                                 notice = ""
+                            } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                                CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM timed out after 30s")
+                                notice = "استغرق إنشاء الغرفة وقتاً طويلاً ولم يصل رد من الخادم. حدّث قائمة الغرف قبل إعادة المحاولة."
                             } catch (cancelled: CancellationException) {
+                                CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM cancelled")
                                 throw cancelled
                             } catch (e: Exception) {
+                                CrashDiagnostics.record(diagnosticContext, "CREATE_ROOM failed: ${e::class.simpleName}: ${e.message}")
                                 notice = userFacingError(e)
                             } finally {
                                 loading = false
                             }
                         }
                     }
-                ) { Text("إنشاء ودخول الغرفة") }
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("جارٍ إنشاء الغرفة...")
+                    } else {
+                        Text("إنشاء ودخول الغرفة")
+                    }
+                }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("إلغاء") } }
         )
