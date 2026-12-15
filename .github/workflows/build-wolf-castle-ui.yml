@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - design/foundation-system
+      - fix/stuck-active-games
     paths:
       - wolf-castle-android/**
       - .github/workflows/build-wolf-castle-ui.yml

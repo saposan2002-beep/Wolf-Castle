@@ -33,7 +33,8 @@ create table public.game_sessions (
  round_no integer not null default 1, phase_ends_at timestamptz not null default now(),
  phase_started_at timestamptz not null default now(), revoted boolean not null default false,
  winner text, winner_users uuid[] not null default '{}', next_phase text, prot uuid[] not null default '{}',
- advance_calls integer not null default 0
+ advance_calls integer not null default 0,
+ created_at timestamptz not null default now()
 );
 create table public.profiles (id uuid primary key, display_name text not null);
 create table public.role_catalog (key text primary key, faction text, name_ar text, max_count integer not null default 1, auto_fill boolean not null default false, implemented boolean not null default false, sort integer not null default 100, min_count integer not null default 0);
@@ -1076,15 +1077,25 @@ CREATE TABLE IF NOT EXISTS cron.jobs (
   schedule text NOT NULL,
   command text NOT NULL
 );
+CREATE OR REPLACE VIEW cron.job AS
+SELECT row_number() OVER (ORDER BY jobname)::bigint AS jobid,
+       jobname, schedule, command
+FROM cron.jobs;
+
+CREATE OR REPLACE FUNCTION cron.unschedule(p_jobid bigint)
+RETURNS boolean
+LANGUAGE sql
+AS 'WITH removed AS (
+  DELETE FROM cron.jobs
+  WHERE jobname = (SELECT jobname FROM cron.job WHERE jobid = $1)
+  RETURNING 1
+) SELECT EXISTS (SELECT 1 FROM removed)';
+
 CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
 RETURNS bigint
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  INSERT INTO cron.jobs(jobname,schedule,command)
-  VALUES($1,$2,$3)
-  ON CONFLICT(jobname) DO UPDATE
-    SET schedule=excluded.schedule, command=excluded.command;
-  RETURN 1;
-END;
-$$;
+LANGUAGE sql
+AS 'INSERT INTO cron.jobs(jobname,schedule,command)
+    VALUES($1,$2,$3)
+    ON CONFLICT(jobname) DO UPDATE
+      SET schedule=excluded.schedule, command=excluded.command
+    RETURNING 1';

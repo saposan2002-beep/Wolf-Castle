@@ -50,8 +50,13 @@ Deno.serve(async (req) => {
     const secret = clean(Deno.env.get('LIVEKIT_API_SECRET'))
 
     if (action === 'token' && typeof room_id === 'string') {
-      const { data: mem } = await sb.from('room_members').select('user_id').eq('room_id', room_id).eq('user_id', user.id).maybeSingle()
-      if (!mem) return json({ error: 'forbidden' }, 403)
+      const [{ data: mem, error: memberError }, { data: room, error: roomError }] = await Promise.all([
+        sb.from('room_members').select('user_id').eq('room_id', room_id).eq('user_id', user.id).maybeSingle(),
+        sb.from('rooms').select('status').eq('id', room_id).maybeSingle(),
+      ])
+      if (memberError || roomError) return json({ error: 'room lookup failed' }, 500)
+      // Lobby voice is only valid before the host starts the match.
+      if (!mem || !room || room.status !== 'waiting') return json({ error: 'forbidden' }, 403)
       const bad = await verifyLivekit(url, key, secret)
       if (bad) return json({ error: bad }, 500)
       const { data: prof } = await sb.from('profiles').select('display_name').eq('id', user.id).maybeSingle()

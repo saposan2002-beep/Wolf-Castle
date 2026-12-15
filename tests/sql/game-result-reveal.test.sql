@@ -32,7 +32,32 @@ DO $$
 DECLARE
   result jsonb;
   inspected text;
+  public_results_invoker boolean;
+  public_seer_invoker boolean;
 BEGIN
+  IF has_function_privilege('anon', 'private.game_results_impl(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.seer_inspected_role_impl(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not execute private game reveal implementations';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'private.game_results_impl(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.seer_inspected_role_impl(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must be able to execute private implementations through the public wrappers';
+  END IF;
+
+  SELECT NOT p.prosecdef INTO public_results_invoker
+  FROM pg_proc p
+  WHERE p.oid = 'public.game_results(uuid)'::regprocedure;
+
+  SELECT NOT p.prosecdef INTO public_seer_invoker
+  FROM pg_proc p
+  WHERE p.oid = 'public.seer_inspected_role(uuid,uuid)'::regprocedure;
+
+  IF public_results_invoker IS DISTINCT FROM true
+     OR public_seer_invoker IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'public reveal RPC wrappers must run as SECURITY INVOKER';
+  END IF;
+
   result := public.game_results('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01');
   IF result->>'winner' <> 'wolves' THEN
     RAISE EXCEPTION 'game_results did not return the match winner';

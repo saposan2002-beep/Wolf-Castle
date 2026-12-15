@@ -1,0 +1,32 @@
+name: LiveKit token edge function check
+
+on:
+  push:
+    branches:
+      - design/foundation-system
+      - fix/stuck-active-games
+    paths:
+      - supabase/functions/livekit-token/**
+      - .github/workflows/livekit-token-check.yml
+  pull_request:
+    branches:
+      - design/foundation-system
+    paths:
+      - supabase/functions/livekit-token/**
+      - .github/workflows/livekit-token-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  livekit-token-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check LiveKit token edge function
+        run: deno check supabase/functions/livekit-token/index.ts

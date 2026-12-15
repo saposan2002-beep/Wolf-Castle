@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - design/foundation-system
+      - fix/stuck-active-games
   pull_request:
     branches:
       - design/foundation-system
@@ -88,5 +89,23 @@ jobs:
       - name: Apply game result and seer role reveal migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215100000_game_result_and_seer_role_reveal.sql
 
-      - name: Run game result and seer role reveal assertions
+      - name: Apply secure game result RPC wrappers
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215142705_secure_game_reveal_rpc_wrappers.sql
+
+      - name: Run game result, seer reveal, and RPC privilege assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/game-result-reveal.test.sql
+
+      - name: Apply active game lifecycle migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215160000_fix_active_game_lifecycle.sql
+
+      - name: Run active game lifecycle assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/active-game-lifecycle.test.sql
+
+      - name: Apply active game worker schedule (pg_cron CI mock)
+        run: |
+          for attempt in 1 2; do
+            sed '/^create extension if not exists pg_cron/d' supabase/migrations/20261215160100_schedule_active_game_worker.sql | psql -v ON_ERROR_STOP=1
+          done
+
+      - name: Verify active game worker schedule
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/active-game-worker-schedule.test.sql

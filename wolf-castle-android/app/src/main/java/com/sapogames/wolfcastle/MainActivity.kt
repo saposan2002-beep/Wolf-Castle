@@ -392,8 +392,7 @@ private fun WolfCastleHome(
             WolfCastleAudioScene.LOBBY
         } else {
             WolfCastleAudioScene.STOP
-        },
-        musicVolumeOverride = if (isOnlineRoomActive && !isOnlineMatchActive) 0.3f else null
+        }
     )
 
     Column(Modifier.fillMaxSize().background(Night950)) {
@@ -738,6 +737,14 @@ private fun RoomsScreen(
         }
         while (true) {
             try {
+                // start_game creates one shared session for all room members.
+                // Poll it from every device so non-host players leave the lobby too.
+                val runningSessionId = repository.loadActiveGameSessionForRoom(roomId)
+                if (runningSessionId != null) {
+                    CrashDiagnostics.record(diagnosticContext, "LOBBY detected active game; roomId=$roomId sessionId=$runningSessionId")
+                    activeGameSessionId = runningSessionId
+                    return@LaunchedEffect
+                }
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
@@ -1520,6 +1527,7 @@ private fun GameSessionScreen(
     var pendingVoteDeaths by remember(sessionId) { mutableStateOf<List<String>>(emptyList()) }
     var deathRevealQueue by remember(sessionId) { mutableStateOf<List<GameDeathReveal>>(emptyList()) }
     var gameResults by remember(sessionId) { mutableStateOf<GameResults?>(null) }
+    var leaveBusy by remember(sessionId) { mutableStateOf(false) }
     // Serialize realtime and recovery refreshes so an older response cannot
     // overwrite a newer authoritative game snapshot.
     val snapshotMutex = remember(sessionId) { Mutex() }
@@ -1653,6 +1661,23 @@ private fun GameSessionScreen(
     }
 
     val phase = game?.phase ?: "loading"
+    LaunchedEffect(sessionId, phase) {
+        if (phase != "finished") {
+            while (true) {
+                try {
+                    repository.heartbeatGame(sessionId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    CrashDiagnostics.record(
+                        diagnosticContext,
+                        "GAME_SCREEN heartbeat failed: ${e::class.java.name}: ${e.message}"
+                    )
+                }
+                delay(20_000L)
+            }
+        }
+    }
     WolfCastleAudio(
         scene = when (phase) {
             "night" -> WolfCastleAudioScene.NIGHT
@@ -1988,8 +2013,28 @@ private fun GameSessionScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-            Text("العودة إلى الغرفة", color = TextPrimary)
+        OutlinedButton(
+            enabled = !leaveBusy,
+            onClick = {
+                if (!leaveBusy) {
+                    leaveBusy = true
+                    scope.launch {
+                        try {
+                            repository.leaveGame(sessionId)
+                            leaveBusy = false
+                            onExit()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            leaveBusy = false
+                            notice = userFacingError(e)
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (leaveBusy) "جارٍ مغادرة المباراة..." else "مغادرة المباراة", color = TextPrimary)
         }
         deathRevealQueue.firstOrNull()?.let { reveal ->
             AlertDialog(
