@@ -13,5 +13,5 @@ where jobname = 'wolf-castle-expired-game-worker';
 select cron.schedule(
   'wolf-castle-expired-game-worker',
   '15 seconds',
-  $$ select private.advance_expired_game_sessions(); $$
+  $$ select wolfcastle_private.advance_expired_game_sessions(); $$
 );
