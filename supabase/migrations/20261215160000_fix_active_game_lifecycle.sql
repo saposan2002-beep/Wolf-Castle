@@ -128,12 +128,17 @@ begin
     raise exception 'المباراة غير متاحة';
   end if;
 
-  -- Lock room then session, matching the room-membership RPC lock order.
-  perform 1 from public.rooms where id = v_room_id for update;
+  -- Lock session before room, matching _advance/_finish and avoiding lock inversion.
   select * into session_row
   from public.game_sessions
   where id = p_sid
   for update;
+
+  if not found then
+    raise exception 'المباراة غير متاحة';
+  end if;
+
+  perform 1 from public.rooms where id = v_room_id for update;
 
   if not found or not exists (
     select 1 from public.session_players
@@ -224,20 +229,13 @@ begin
     raise exception 'يجب تسجيل الدخول أولاً';
   end if;
 
+  -- Do not lock the room before leave_game: game advancement locks session then room.
   select status into room_status
   from public.rooms
-  where id = p_room_id
-  for update;
+  where id = p_room_id;
 
   if not found then
     raise exception 'الغرفة غير متاحة';
-  end if;
-
-  if not exists (
-    select 1 from public.room_members
-    where room_id = p_room_id and user_id = auth.uid()
-  ) then
-    raise exception 'أنت لست عضواً في هذه الغرفة';
   end if;
 
   if room_status = 'playing' then
@@ -261,6 +259,19 @@ begin
 
     perform public.leave_game(sid);
     return;
+  end if;
+
+  perform 1 from public.rooms where id = p_room_id for update;
+  select status into room_status from public.rooms where id = p_room_id;
+  if room_status = 'playing' then
+    raise exception 'بدأت المباراة الآن؛ أعد المحاولة للمغادرة';
+  end if;
+
+  if not exists (
+    select 1 from public.room_members
+    where room_id = p_room_id and user_id = auth.uid()
+  ) then
+    raise exception 'أنت لست عضواً في هذه الغرفة';
   end if;
 
   delete from public.room_members
@@ -312,6 +323,7 @@ begin
     ) gs on true
     where m.user_id = p_uid
   loop
+    perform 1 from public.rooms where id = r.room_id for update;
     if r.status = 'waiting' then
       delete from public.room_members
       where room_id = r.room_id and user_id = p_uid;
