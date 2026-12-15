@@ -2,13 +2,13 @@
 -- This migration belongs to the development branch until explicitly approved for Production.
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
+revoke all on schema wolfcastle_private from public, anon, authenticated;
 
-create or replace function private.advance_expired_game_sessions()
+create or replace function wolfcastle_private.advance_expired_game_sessions()
 returns integer
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private
+set search_path = pg_catalog, public, wolfcastle_private
 as $function$
 declare
   r record;
@@ -100,7 +100,7 @@ begin
 end;
 $function$;
 
-revoke all on function private.advance_expired_game_sessions() from public, anon, authenticated;
+revoke all on function wolfcastle_private.advance_expired_game_sessions() from public, anon, authenticated;
 
 create or replace function public.leave_game(p_sid uuid)
 returns void
@@ -287,14 +287,14 @@ create or replace function public._leave_idle_rooms(p_uid uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public, private
+set search_path = public, wolfcastle_private
 as $function$
 declare
   r record;
   next_host uuid;
 begin
   -- Catch up expired games before deciding whether a membership is stale.
-  perform private.advance_expired_game_sessions();
+  perform wolfcastle_private.advance_expired_game_sessions();
 
   for r in
     select m.room_id, ro.status,
