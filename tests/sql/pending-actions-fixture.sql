@@ -33,7 +33,8 @@ create table public.game_sessions (
  round_no integer not null default 1, phase_ends_at timestamptz not null default now(),
  phase_started_at timestamptz not null default now(), revoted boolean not null default false,
  winner text, winner_users uuid[] not null default '{}', next_phase text, prot uuid[] not null default '{}',
- advance_calls integer not null default 0
+ advance_calls integer not null default 0,
+ created_at timestamptz not null default now()
 );
 create table public.profiles (id uuid primary key, display_name text not null);
 create table public.role_catalog (key text primary key, faction text, name_ar text, max_count integer not null default 1, auto_fill boolean not null default false, implemented boolean not null default false, sort integer not null default 100, min_count integer not null default 0);
