@@ -1,5 +1,4 @@
 name: Build Wolf Castle UI APK
-
 on:
   workflow_dispatch:
   push:
@@ -22,6 +21,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Prepare Firebase configuration
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_GOOGLE_SERVICES_JSON"
+          mkdir -p wolf-castle-android/app
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > wolf-castle-android/app/google-services.json
+          python3 -m json.tool wolf-castle-android/app/google-services.json > /dev/null
 
       - uses: actions/setup-java@v4
         with:
