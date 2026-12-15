@@ -90,3 +90,9 @@ jobs:
 
       - name: Run game result and seer role reveal assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/game-result-reveal.test.sql
+
+      - name: Apply active game lifecycle migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215160000_fix_active_game_lifecycle.sql
+
+      - name: Run active game lifecycle assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/active-game-lifecycle.test.sql
