@@ -6,7 +6,7 @@ begin
   if has_function_privilege('anon', 'public.leave_game(uuid)', 'EXECUTE') then
     raise exception 'anon must not execute leave_game';
   end if;
-  if has_function_privilege('authenticated', 'private.advance_expired_game_sessions()', 'EXECUTE') then
+  if has_function_privilege('authenticated', 'wolfcastle_private.advance_expired_game_sessions()', 'EXECUTE') then
     raise exception 'authenticated must not execute the private game worker';
   end if;
 end $$;
@@ -106,7 +106,7 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 ('f2000000-0000-4000-8000-000000000002', 'f1000000-0000-4000-8000-000000000022', 'villager'),
 ('f2000000-0000-4000-8000-000000000002', 'f1000000-0000-4000-8000-000000000023', 'villager');
 
-select private.advance_expired_game_sessions();
+select wolfcastle_private.advance_expired_game_sessions();
 
 do $$
 begin
