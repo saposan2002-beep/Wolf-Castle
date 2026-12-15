@@ -114,6 +114,7 @@ declare
   alive_count integer;
   win text;
   changed_count integer;
+  cancelled_count integer;
   next_host uuid;
 begin
   if auth.uid() is null then
@@ -162,6 +163,7 @@ begin
     update public.pending_actions
     set resolved = true
     where session_id = p_sid and user_id = auth.uid() and not resolved;
+    get diagnostics cancelled_count = row_count;
 
     if changed_count > 0 then
       insert into public.game_events(session_id, round_no, kind, message)
@@ -189,6 +191,10 @@ begin
       win := public._check_win(p_sid);
       if win is not null then
         perform public._finish(p_sid, win);
+      elsif cancelled_count > 0 then
+        -- If the departing player owned the paused hunter/avenger action,
+        -- resume immediately once no other special action is waiting.
+        perform public._advance(p_sid, true);
       elsif session_row.phase_ends_at <= clock_timestamp() then
         perform public._advance(p_sid, false);
       end if;
