@@ -139,8 +139,11 @@ begin
   end if;
 
   perform 1 from public.rooms where id = v_room_id for update;
+  if not found then
+    raise exception 'غرفة المباراة غير متاحة';
+  end if;
 
-  if not found or not exists (
+  if not exists (
     select 1 from public.session_players
     where session_id = p_sid and user_id = auth.uid()
   ) then
@@ -304,6 +307,8 @@ set search_path = public, wolfcastle_private
 as $function$
 declare
   r record;
+  room_status text;
+  session_phase text;
   next_host uuid;
 begin
   -- Catch up expired games before deciding whether a membership is stale.
@@ -324,7 +329,23 @@ begin
     where m.user_id = p_uid
   loop
     perform 1 from public.rooms where id = r.room_id for update;
-    if r.status = 'waiting' then
+    if not found then
+      continue;
+    end if;
+
+    select ro.status, gs.phase
+    into room_status, session_phase
+    from public.rooms ro
+    left join lateral (
+      select phase
+      from public.game_sessions
+      where room_id = ro.id
+      order by created_at desc
+      limit 1
+    ) gs on true
+    where ro.id = r.room_id;
+
+    if room_status = 'waiting' then
       delete from public.room_members
       where room_id = r.room_id and user_id = p_uid;
 
@@ -340,7 +361,7 @@ begin
         update public.rooms set host_id = next_host
         where id = r.room_id and host_id = p_uid;
       end if;
-    elsif r.status = 'finished' or r.session_phase = 'finished' then
+    elsif room_status = 'finished' or session_phase = 'finished' then
       update public.rooms set status = 'finished' where id = r.room_id;
       delete from public.room_members
       where room_id = r.room_id and user_id = p_uid;
@@ -353,7 +374,7 @@ begin
         update public.rooms set host_id = next_host
         where id = r.room_id and host_id = p_uid;
       end if;
-    elsif r.status = 'playing' then
+    elsif room_status = 'playing' then
       raise exception 'أنت داخل لعبة جارية';
     end if;
   end loop;
