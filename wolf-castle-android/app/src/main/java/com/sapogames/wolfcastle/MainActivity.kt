@@ -1654,6 +1654,23 @@ private fun GameSessionScreen(
     }
 
     val phase = game?.phase ?: "loading"
+    LaunchedEffect(sessionId, phase) {
+        if (phase != "finished") {
+            while (true) {
+                try {
+                    repository.heartbeatGame(sessionId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    CrashDiagnostics.record(
+                        diagnosticContext,
+                        "GAME_SCREEN heartbeat failed: ${e::class.java.name}: ${e.message}"
+                    )
+                }
+                delay(20_000L)
+            }
+        }
+    }
     WolfCastleAudio(
         scene = when (phase) {
             "night" -> WolfCastleAudioScene.NIGHT
