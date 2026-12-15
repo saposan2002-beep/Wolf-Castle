@@ -1077,10 +1077,28 @@ CREATE TABLE IF NOT EXISTS cron.jobs (
   schedule text NOT NULL,
   command text NOT NULL
 );
+CREATE OR REPLACE VIEW cron.job AS
+SELECT row_number() OVER (ORDER BY jobname)::bigint AS jobid,
+       jobname, schedule, command
+FROM cron.jobs;
+
+CREATE OR REPLACE FUNCTION cron.unschedule(p_jobid bigint)
+RETURNS boolean
+LANGUAGE plpgsql
+AS $
+DECLARE removed integer;
+BEGIN
+  DELETE FROM cron.jobs
+  WHERE jobname = (SELECT jobname FROM cron.job WHERE jobid = p_jobid);
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  RETURN removed > 0;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
 RETURNS bigint
 LANGUAGE plpgsql
-AS $$
+AS $
 BEGIN
   INSERT INTO cron.jobs(jobname,schedule,command)
   VALUES($1,$2,$3)
@@ -1088,4 +1106,4 @@ BEGIN
     SET schedule=excluded.schedule, command=excluded.command;
   RETURN 1;
 END;
-$$;
+$;
