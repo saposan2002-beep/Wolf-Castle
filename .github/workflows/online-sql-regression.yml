@@ -84,3 +84,9 @@ jobs:
 
       - name: Run voice permission outbox assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/voice-permission-outbox.test.sql
+
+      - name: Apply game result and seer role reveal migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215100000_game_result_and_seer_role_reveal.sql
+
+      - name: Run game result and seer role reveal assertions
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/game-result-reveal.test.sql
