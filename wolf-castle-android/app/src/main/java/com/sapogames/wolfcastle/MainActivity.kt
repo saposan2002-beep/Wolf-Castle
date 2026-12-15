@@ -1488,6 +1488,11 @@ private fun AuthField(
 }
 
 
+private data class GameDeathReveal(
+    val title: String,
+    val playerIds: List<String>
+)
+
 @Composable
 private fun GameSessionScreen(
     sessionId: String,
@@ -1511,6 +1516,10 @@ private fun GameSessionScreen(
     var nightResult by remember(sessionId) { mutableStateOf<String?>(null) }
     var remainingSeconds by remember(sessionId) { mutableStateOf(0L) }
     var deathRevealToken by remember(sessionId) { mutableStateOf<String?>(null) }
+    var pendingNightDeaths by remember(sessionId) { mutableStateOf<List<String>>(emptyList()) }
+    var pendingVoteDeaths by remember(sessionId) { mutableStateOf<List<String>>(emptyList()) }
+    var deathRevealQueue by remember(sessionId) { mutableStateOf<List<GameDeathReveal>>(emptyList()) }
+    var gameResults by remember(sessionId) { mutableStateOf<GameResults?>(null) }
     // Serialize realtime and recovery refreshes so an older response cannot
     // overwrite a newer authoritative game snapshot.
     val snapshotMutex = remember(sessionId) { Mutex() }
@@ -1562,8 +1571,22 @@ private fun GameSessionScreen(
             val freshRoster = repository.loadSessionPlayers(sessionId)
             val freshAliveIds = freshRoster.filter { it.alive }.map { it.userId }.toSet()
             val newlyDead = previousAliveIds - freshAliveIds
-            if (previousPhase == "night" && freshGame.phase in setOf("day", "finished") && newlyDead.isNotEmpty()) {
-                deathRevealToken = "${freshGame.roundNo}:${newlyDead.sorted().joinToString(",")}"
+            if (newlyDead.isNotEmpty()) {
+                when (previousPhase) {
+                    "night" -> pendingNightDeaths = (pendingNightDeaths + newlyDead).distinct()
+                    "vote" -> pendingVoteDeaths = (pendingVoteDeaths + newlyDead).distinct()
+                }
+                if (previousPhase in setOf("night", "vote")) {
+                    deathRevealToken = "${freshGame.roundNo}:${newlyDead.sorted().joinToString(",")}"
+                }
+            }
+            if (freshGame.phase in setOf("day", "finished") && pendingNightDeaths.isNotEmpty()) {
+                deathRevealQueue = deathRevealQueue + GameDeathReveal("ضحايا الليل", pendingNightDeaths)
+                pendingNightDeaths = emptyList()
+            }
+            if (freshGame.phase in setOf("night", "finished") && pendingVoteDeaths.isNotEmpty()) {
+                deathRevealQueue = deathRevealQueue + GameDeathReveal("ضحايا التصويت", pendingVoteDeaths)
+                pendingVoteDeaths = emptyList()
             }
             roster = freshRoster
             diagnosticStage = "load game_events"
@@ -1574,6 +1597,9 @@ private fun GameSessionScreen(
             val roleData = repository.loadMyRole(sessionId)
             myRole = roleData?.get("role")?.toString()?.trim('"')
             myRoleTargetId = roleData?.get("target")?.toString()?.trim('"')
+            if (freshGame.phase == "finished" && gameResults == null) {
+                gameResults = repository.loadGameResults(sessionId)
+            }
             diagnosticStage = "complete"
             CrashDiagnostics.record(diagnosticContext, "GAME_SCREEN refresh completed; phase=${freshGame.phase}; players=${freshRoster.size}")
             notice = ""
@@ -1656,11 +1682,6 @@ private fun GameSessionScreen(
             nightResult = null
         }
     }
-    val revealedVictims = if (phase in setOf("day", "finished") && deathRevealToken?.startsWith("${game?.roundNo}:") == true) {
-        deathRevealToken!!.substringAfter(':').split(',').mapNotNull { id ->
-            roster.firstOrNull { it.userId == id }?.let { playerProfiles[id]?.displayName ?: "لاعب" }
-        }
-    } else emptyList()
     val phaseLabel = when (phase) {
         "day" -> "النهار — المناقشة"
         "vote" -> "التصويت"
@@ -1736,25 +1757,6 @@ private fun GameSessionScreen(
                 if (notice.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(notice, color = Color(0xFFFFD38A), fontSize = 11.sp)
-                }
-            }
-        }
-
-        if (revealedVictims.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF321D27),
-                border = BorderStroke(1.dp, Color(0xFFD5AD58).copy(alpha = .8f))
-            ) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("☠️", fontSize = 34.sp)
-                    Text("كشف ضحايا الليل", color = Color(0xFFFFD38A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    revealedVictims.forEach { victim ->
-                        Text(victim, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Text("لن ننسى من سقط في ظلام القلعة", color = TextSecondary, fontSize = 11.sp)
                 }
             }
         }
@@ -1874,14 +1876,11 @@ private fun GameSessionScreen(
                                     notice = ""
                                     scope.launch {
                                         try {
-                                            val actionResult = repository.submitNightAction(sessionId, player.userId)
+                                            repository.submitNightAction(sessionId, player.userId)
                                             nightTarget = player.userId
                                             nightResult = if (myRole == "seer") {
-                                                when (actionResult["is_wolf"]?.toString()?.toBooleanStrictOrNull()) {
-                                                    true -> "نتيجة الكشف: هذا اللاعب من المستذئبين."
-                                                    false -> "نتيجة الكشف: هذا اللاعب ليس من المستذئبين."
-                                                    null -> "تم إرسال الكشف، لكن لم تصل نتيجة صالحة."
-                                                }
+                                                val inspectedRole = repository.loadSeerInspectedRole(sessionId, player.userId)
+                                                "نتيجة الكشف: دور هذا اللاعب هو ${roleLabels[inspectedRole] ?: inspectedRole}."
                                             } else null
                                             notice = "تم إرسال الإجراء الليلي."
                                         } catch (cancelled: CancellationException) {
@@ -1936,12 +1935,53 @@ private fun GameSessionScreen(
                 if (gameEvents.isEmpty()) {
                     Text("لا توجد أحداث مسجلة بعد.", color = TextSecondary, fontSize = 11.sp)
                 } else {
-                    gameEvents.take(12).forEach { event ->
+                    gameEvents.filterNot { it.kind == "protect" }.take(12).forEach { event ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                             Text("الجولة ${event.roundNo} · ${event.kind}", color = Color(0xFFE7D6B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             Text(event.message, color = TextPrimary, fontSize = 12.sp)
                         }
-                        if (event != gameEvents.take(12).lastOrNull()) Divider(color = Border.copy(alpha = .4f))
+                        if (event != gameEvents.filterNot { it.kind == "protect" }.take(12).lastOrNull()) Divider(color = Border.copy(alpha = .4f))
+                    }
+                }
+            }
+        }
+
+        if (phase == "finished" && gameResults != null) {
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF263640),
+                border = BorderStroke(1.dp, Color(0xFFD5AD58))
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    val winnerText = when (gameResults?.winner) {
+                        "wolves" -> "فاز فريق المستذئبين"
+                        "villagers" -> "فاز فريق القرويين"
+                        "lovers" -> "فاز العاشقان"
+                        "jester" -> "فاز المهرج"
+                        "tanner" -> "فاز الدباغ"
+                        "white_wolf" -> "فاز المستذئب الأبيض"
+                        "serial_killer" -> "فاز القاتل المتسلسل"
+                        "arsonist" -> "فاز الحارق"
+                        else -> "انتهت المباراة"
+                    }
+                    Text("🏆  نتيجة المباراة", color = Color(0xFFFFD38A), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(winnerText, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(14.dp))
+                    Text("أدوار اللاعبين", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    gameResults!!.players.sortedBy { it.seatNo }.forEach { resultPlayer ->
+                        val roleName = roleLabels[resultPlayer.roleKey] ?: resultPlayer.roleKey
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("•", color = Color(0xFFFFD38A))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(resultPlayer.displayName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(roleName, color = Color(0xFFFFD38A), fontSize = 12.sp)
+                            }
+                            Text(if (resultPlayer.alive) "ناجٍ" else "خرج", color = TextSecondary, fontSize = 10.sp)
+                        }
                     }
                 }
             }
@@ -1950,6 +1990,28 @@ private fun GameSessionScreen(
         Spacer(Modifier.height(18.dp))
         OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
             Text("العودة إلى الغرفة", color = TextPrimary)
+        }
+        deathRevealQueue.firstOrNull()?.let { reveal ->
+            AlertDialog(
+                onDismissRequest = { deathRevealQueue = deathRevealQueue.drop(1) },
+                title = { Text(reveal.title, color = Color(0xFFFFD38A), fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text(if (reveal.playerIds.isEmpty()) "لم يسقط أي لاعب." else "اللاعبون الذين خرجوا من المباراة:", color = TextSecondary)
+                        reveal.playerIds.forEach { id ->
+                            Text(
+                                playerProfiles[id]?.displayName ?: "لاعب",
+                                color = TextPrimary,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { deathRevealQueue = deathRevealQueue.drop(1) }) { Text("متابعة") }
+                }
+            )
         }
     }
 }
