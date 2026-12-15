@@ -55,6 +55,16 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 ('f2000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000015', 'werewolf');
 
 select set_config('request.jwt.claim.sub', 'f1000000-0000-4000-8000-000000000011', true);
+select public.game_heartbeat('f2000000-0000-4000-8000-000000000001');
+do $
+begin
+  if (select last_seen_at < now() - interval '1 minute'
+      from public.session_players
+      where session_id='f2000000-0000-4000-8000-000000000001'
+        and user_id='f1000000-0000-4000-8000-000000000011') then
+    raise exception 'game heartbeat did not refresh last_seen_at';
+  end if;
+end $;
 select public.leave_game('f2000000-0000-4000-8000-000000000001');
 
 do $$
@@ -160,6 +170,55 @@ begin
   if (select phase from public.game_sessions
       where id='f2000000-0000-4000-8000-000000000004') <> 'day' then
     raise exception 'phase did not resume after hunter timeout';
+  end if;
+end $;
+
+-- Players absent for the 3-minute grace period are forfeited and detached.
+insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
+values ('f1000000-0000-4000-8000-000000000005',
+        'f1000000-0000-4000-8000-000000000051', 'playing', 120, 30, 60, 'none');
+
+insert into public.game_sessions(id, room_id, phase, round_no, phase_ends_at)
+values ('f2000000-0000-4000-8000-000000000005',
+        'f1000000-0000-4000-8000-000000000005', 'day', 1, now() + interval '10 minutes');
+
+insert into public.profiles(id, display_name) values
+('f1000000-0000-4000-8000-000000000051', 'Offline Wolf'),
+('f1000000-0000-4000-8000-000000000052', 'Online Villager A'),
+('f1000000-0000-4000-8000-000000000053', 'Online Villager B');
+
+insert into public.room_members(room_id, user_id, seat_no) values
+('f1000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000051', 1),
+('f1000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000052', 2),
+('f1000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000053', 3);
+
+insert into public.session_players(session_id, user_id, seat_no, alive, last_seen_at) values
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000051', 1, true, now() - interval '4 minutes'),
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000052', 2, true, now()),
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000053', 3, true, now());
+
+insert into public.private_player_roles(session_id, user_id, role_key) values
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000051', 'werewolf'),
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000052', 'villager'),
+('f2000000-0000-4000-8000-000000000005', 'f1000000-0000-4000-8000-000000000053', 'villager');
+
+select wolfcastle_private.advance_expired_game_sessions();
+
+do $
+begin
+  if (select alive from public.session_players
+      where session_id='f2000000-0000-4000-8000-000000000005'
+        and user_id='f1000000-0000-4000-8000-000000000051') then
+    raise exception 'stale player was not marked as departed';
+  end if;
+  if exists(select 1 from public.room_members
+            where room_id='f1000000-0000-4000-8000-000000000005'
+              and user_id='f1000000-0000-4000-8000-000000000051') then
+    raise exception 'stale player membership was not removed';
+  end if;
+  if (select phase from public.game_sessions
+      where id='f2000000-0000-4000-8000-000000000005') <> 'finished' then
+    raise exception 'match did not finish after the last wolf disconnected';
   end if;
 end $;
 
