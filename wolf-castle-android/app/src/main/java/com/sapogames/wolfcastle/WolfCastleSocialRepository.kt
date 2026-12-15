@@ -142,6 +142,28 @@ data class GameEventRow(
 )
 
 @Serializable
+data class GameResultPlayer(
+    @SerialName("user_id") val userId: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("seat_no") val seatNo: Int,
+    val alive: Boolean,
+    @SerialName("role_key") val roleKey: String
+)
+
+@Serializable
+data class GameResults(
+    val winner: String? = null,
+    @SerialName("winner_users") val winnerUsers: List<String> = emptyList(),
+    val players: List<GameResultPlayer> = emptyList()
+)
+
+@Serializable
+private data class SeerInspectionParams(
+    @SerialName("p_sid") val sessionId: String,
+    @SerialName("p_target") val targetId: String
+)
+
+@Serializable
 private data class GameVoteParams(
     @SerialName("p_sid") val sessionId: String,
     @SerialName("p_target") val targetId: String
@@ -384,6 +406,20 @@ class WolfCastleSocialRepository {
     suspend fun loadMyRole(sessionId: String): JsonObject? {
         requireSignedIn()
         return client.postgrest.rpc("my_role", SessionIdParams(sessionId)).decodeAs<JsonObject>()
+    }
+
+    suspend fun loadSeerInspectedRole(sessionId: String, targetId: String): String {
+        requireSignedIn()
+        return client.postgrest.rpc(
+            "seer_inspected_role",
+            SeerInspectionParams(sessionId, targetId)
+        ).decodeAs<String>()
+    }
+
+    suspend fun loadGameResults(sessionId: String): GameResults {
+        requireSignedIn()
+        return client.postgrest.rpc("game_results", SessionIdParams(sessionId))
+            .decodeAs<GameResults>()
     }
 
     suspend fun castVote(sessionId: String, targetId: String) {
