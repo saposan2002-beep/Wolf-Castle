@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - design/foundation-system
+      - fix/stuck-active-games
     paths:
       - '.github/workflows/firebase-crashlytics-build.yml'
       - 'wolf-castle-android/**'
