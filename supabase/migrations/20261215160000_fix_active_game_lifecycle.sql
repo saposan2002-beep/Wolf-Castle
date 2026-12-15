@@ -4,6 +4,37 @@
 create schema if not exists wolfcastle_private;
 revoke all on schema wolfcastle_private from public, anon, authenticated;
 
+alter table public.session_players
+  add column if not exists last_seen_at timestamptz not null default now();
+
+create or replace function public.game_heartbeat(p_sid uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'يجب تسجيل الدخول أولاً';
+  end if;
+
+  update public.session_players sp
+  set last_seen_at = clock_timestamp()
+  from public.game_sessions gs
+  where sp.session_id = p_sid
+    and sp.user_id = auth.uid()
+    and gs.id = sp.session_id
+    and gs.phase <> 'finished';
+
+  if not found then
+    raise exception 'المباراة غير متاحة أو لم تعد عضواً فيها';
+  end if;
+end;
+$function$;
+
+revoke all on function public.game_heartbeat(uuid) from public, anon;
+grant execute on function public.game_heartbeat(uuid) to authenticated;
+
 create or replace function wolfcastle_private.advance_expired_game_sessions()
 returns integer
 language plpgsql
@@ -15,21 +46,117 @@ declare
   room_row public.rooms%rowtype;
   win text;
   expired_count integer;
+  cancelled_count integer;
+  alive_count integer;
+  stale_ids uuid[];
+  next_host uuid;
   processed integer := 0;
 begin
-  -- Process a bounded batch. Row locks plus SKIP LOCKED make concurrent runs safe.
+  -- Run for expired phases OR players whose heartbeat has been absent for 3 minutes.
+  -- The session row lock and SKIP LOCKED make overlapping worker/client calls safe.
   for r in
-    select gs.id, gs.room_id, gs.phase, gs.round_no, gs.next_phase
+    select gs.id, gs.room_id, gs.phase, gs.round_no, gs.next_phase, gs.phase_ends_at
     from public.game_sessions gs
     where gs.phase <> 'finished'
-      and gs.phase_ends_at <= clock_timestamp()
+      and (
+        gs.phase_ends_at <= clock_timestamp()
+        or exists (
+          select 1 from public.session_players sp
+          where sp.session_id = gs.id
+            and sp.alive
+            and sp.last_seen_at < clock_timestamp() - interval '3 minutes'
+        )
+      )
     order by gs.phase_ends_at, gs.id
     limit 100
     for update skip locked
   loop
     begin
-      -- Hunter/avenger actions get the existing 25-second decision window.
-      -- When the phase deadline expires, unresolved shot/revenge actions time out.
+      -- Recheck the stale timestamp while updating, so a concurrent heartbeat wins.
+      with stale as (
+        update public.session_players
+        set alive = false
+        where session_id = r.id
+          and alive
+          and last_seen_at < clock_timestamp() - interval '3 minutes'
+        returning user_id
+      )
+      select coalesce(array_agg(user_id), '{}'::uuid[])
+      into stale_ids
+      from stale;
+
+      cancelled_count := 0;
+      if cardinality(stale_ids) > 0 then
+        insert into public.game_events(session_id, round_no, kind, message)
+        select r.id, r.round_no, 'departure',
+               coalesce(public._name(stale_user.user_id), 'لاعب') || ' غادر بسبب انقطاع الاتصال.'
+        from unnest(stale_ids) as stale_user(user_id);
+
+        update public.pending_actions
+        set resolved = true
+        where session_id = r.id
+          and user_id = any(stale_ids)
+          and not resolved;
+        get diagnostics cancelled_count = row_count;
+
+        delete from public.room_members
+        where room_id = r.room_id and user_id = any(stale_ids);
+
+        select user_id into next_host
+        from public.room_members
+        where room_id = r.room_id
+        order by seat_no nulls last, user_id
+        limit 1;
+
+        if next_host is not null then
+          update public.rooms
+          set host_id = next_host
+          where id = r.room_id and host_id = any(stale_ids);
+        end if;
+
+        select count(*) into alive_count
+        from public.session_players
+        where session_id = r.id and alive;
+
+        if alive_count = 0 then
+          update public.pending_actions
+          set resolved = true
+          where session_id = r.id and not resolved;
+          perform public._finish(r.id, 'none');
+          processed := processed + 1;
+          continue;
+        end if;
+
+        if not exists (
+          select 1 from public.pending_actions
+          where session_id = r.id and not resolved
+        ) then
+          win := public._check_win(r.id);
+          if win is not null then
+            perform public._finish(r.id, win);
+            processed := processed + 1;
+            continue;
+          end if;
+        end if;
+
+        if cancelled_count > 0 and not exists (
+          select 1 from public.pending_actions
+          where session_id = r.id and not resolved
+        ) then
+          -- A disconnected hunter/avenger forfeits the pending action; resume now.
+          perform public._advance(r.id, true);
+          processed := processed + 1;
+          continue;
+        end if;
+      end if;
+
+      -- A stale player may be removed before the current phase deadline.
+      if r.phase_ends_at > clock_timestamp() then
+        processed := processed + 1;
+        continue;
+      end if;
+
+      -- Time out hunter/avenger actions after the existing 25-second grace window.
       update public.pending_actions
       set resolved = true
       where session_id = r.id
@@ -43,16 +170,17 @@ begin
                 'انتهت مهلة الإجراء الخاص ولم يُنفذ.');
       end if;
 
-      -- The leader's tiebreak timeout is already handled inside _advance.
       -- Unknown pending-action kinds are intentionally not discarded.
       if exists (
         select 1 from public.pending_actions
         where session_id = r.id and not resolved
           and kind <> 'tiebreak'
       ) then
+        processed := processed + 1;
         continue;
       end if;
 
+      -- The leader's tiebreak timeout is handled inside _advance.
       if exists (
         select 1 from public.pending_actions
         where session_id = r.id and not resolved and kind = 'tiebreak'
