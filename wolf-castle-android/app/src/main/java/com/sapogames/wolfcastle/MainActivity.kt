@@ -392,8 +392,7 @@ private fun WolfCastleHome(
             WolfCastleAudioScene.LOBBY
         } else {
             WolfCastleAudioScene.STOP
-        },
-        musicVolumeOverride = if (isOnlineRoomActive && !isOnlineMatchActive) 0.3f else null
+        }
     )
 
     Column(Modifier.fillMaxSize().background(Night950)) {
