@@ -1084,26 +1084,18 @@ FROM cron.jobs;
 
 CREATE OR REPLACE FUNCTION cron.unschedule(p_jobid bigint)
 RETURNS boolean
-LANGUAGE plpgsql
-AS $
-DECLARE removed integer;
-BEGIN
+LANGUAGE sql
+AS 'WITH removed AS (
   DELETE FROM cron.jobs
-  WHERE jobname = (SELECT jobname FROM cron.job WHERE jobid = p_jobid);
-  GET DIAGNOSTICS removed = ROW_COUNT;
-  RETURN removed > 0;
-END;
-$;
+  WHERE jobname = (SELECT jobname FROM cron.job WHERE jobid = $1)
+  RETURNING 1
+) SELECT EXISTS (SELECT 1 FROM removed)';
 
 CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
 RETURNS bigint
-LANGUAGE plpgsql
-AS $
-BEGIN
-  INSERT INTO cron.jobs(jobname,schedule,command)
-  VALUES($1,$2,$3)
-  ON CONFLICT(jobname) DO UPDATE
-    SET schedule=excluded.schedule, command=excluded.command;
-  RETURN 1;
-END;
-$;
+LANGUAGE sql
+AS 'INSERT INTO cron.jobs(jobname,schedule,command)
+    VALUES($1,$2,$3)
+    ON CONFLICT(jobname) DO UPDATE
+      SET schedule=excluded.schedule, command=excluded.command
+    RETURNING 1';
