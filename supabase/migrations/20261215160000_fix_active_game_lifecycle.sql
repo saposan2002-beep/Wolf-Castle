@@ -61,9 +61,11 @@ begin
       and (
         gs.phase_ends_at <= clock_timestamp()
         or exists (
-          select 1 from public.session_players sp
+          select 1
+          from public.session_players sp
+          join public.room_members rm
+            on rm.room_id = gs.room_id and rm.user_id = sp.user_id
           where sp.session_id = gs.id
-            and sp.alive
             and sp.last_seen_at < clock_timestamp() - interval '3 minutes'
         )
       )
