@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - design/foundation-system
+      - fix/stuck-active-games
   pull_request:
     branches:
       - design/foundation-system
