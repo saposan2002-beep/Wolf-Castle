@@ -24,8 +24,8 @@ begin
     where gs.phase <> 'finished'
       and gs.phase_ends_at <= clock_timestamp()
     order by gs.phase_ends_at, gs.id
-    for update skip locked
     limit 100
+    for update skip locked
   loop
     begin
       -- Hunter/avenger actions get the existing 25-second decision window.
@@ -159,7 +159,7 @@ begin
         p_sid,
         session_row.round_no,
         'departure',
-        public._name(auth.uid()) || ' غادر المباراة.'
+        coalesce(public._name(auth.uid()), 'لاعب') || ' غادر المباراة.'
       );
     end if;
 
