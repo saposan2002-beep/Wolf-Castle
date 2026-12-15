@@ -1520,6 +1520,7 @@ private fun GameSessionScreen(
     var pendingVoteDeaths by remember(sessionId) { mutableStateOf<List<String>>(emptyList()) }
     var deathRevealQueue by remember(sessionId) { mutableStateOf<List<GameDeathReveal>>(emptyList()) }
     var gameResults by remember(sessionId) { mutableStateOf<GameResults?>(null) }
+    var leaveBusy by remember(sessionId) { mutableStateOf(false) }
     // Serialize realtime and recovery refreshes so an older response cannot
     // overwrite a newer authoritative game snapshot.
     val snapshotMutex = remember(sessionId) { Mutex() }
@@ -1988,8 +1989,28 @@ private fun GameSessionScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-            Text("العودة إلى الغرفة", color = TextPrimary)
+        OutlinedButton(
+            enabled = !leaveBusy,
+            onClick = {
+                if (!leaveBusy) {
+                    leaveBusy = true
+                    scope.launch {
+                        try {
+                            repository.leaveGame(sessionId)
+                            leaveBusy = false
+                            onExit()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            leaveBusy = false
+                            notice = userFacingError(e)
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (leaveBusy) "جارٍ مغادرة المباراة..." else "مغادرة المباراة", color = TextPrimary)
         }
         deathRevealQueue.firstOrNull()?.let { reveal ->
             AlertDialog(
