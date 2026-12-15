@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - design/foundation-system
+      - fix/stuck-active-games
     paths:
       - wolf-castle-android/app/src/main/java/com/sapogames/wolfcastle/**
       - wolf-castle-android/app/src/test/java/com/sapogames/wolfcastle/online/**
