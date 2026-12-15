@@ -56,7 +56,7 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 
 select set_config('request.jwt.claim.sub', 'f1000000-0000-4000-8000-000000000011', true);
 select public.game_heartbeat('f2000000-0000-4000-8000-000000000001');
-do $
+do $$
 begin
   if (select last_seen_at < now() - interval '1 minute'
       from public.session_players
@@ -64,7 +64,7 @@ begin
         and user_id='f1000000-0000-4000-8000-000000000011') then
     raise exception 'game heartbeat did not refresh last_seen_at';
   end if;
-end $;
+end $$;
 select public.leave_game('f2000000-0000-4000-8000-000000000001');
 
 do $$
@@ -119,13 +119,13 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 
 select wolfcastle_private.advance_expired_game_sessions();
 
-do $
+do $$
 begin
   if (select phase from public.game_sessions
       where id='f2000000-0000-4000-8000-000000000002') <> 'day' then
     raise exception 'expired night phase was not advanced by worker';
   end if;
-end $;
+end $$;
 
 -- An expired hunter/avenger decision is timed out, then the paused phase resumes.
 insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
@@ -160,7 +160,7 @@ values ('f2000000-0000-4000-8000-000000000004',
 
 select wolfcastle_private.advance_expired_game_sessions();
 
-do $
+do $$
 begin
   if not (select resolved from public.pending_actions
           where session_id='f2000000-0000-4000-8000-000000000004'
@@ -171,7 +171,7 @@ begin
       where id='f2000000-0000-4000-8000-000000000004') <> 'day' then
     raise exception 'phase did not resume after hunter timeout';
   end if;
-end $;
+end $$;
 
 -- Players absent for the 3-minute grace period are forfeited and detached.
 insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
@@ -204,7 +204,7 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 
 select wolfcastle_private.advance_expired_game_sessions();
 
-do $
+do $$
 begin
   if (select alive from public.session_players
       where session_id='f2000000-0000-4000-8000-000000000005'
@@ -220,7 +220,7 @@ begin
       where id='f2000000-0000-4000-8000-000000000005') <> 'finished' then
     raise exception 'match did not finish after the last wolf disconnected';
   end if;
-end $;
+end $$;
 
 -- Leaving the last player ends the match but preserves its history.
 insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
