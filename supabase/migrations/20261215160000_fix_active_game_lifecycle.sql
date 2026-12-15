@@ -1,7 +1,7 @@
 -- Repair stuck online-game membership and advance expired phases without connected clients.
 -- This migration belongs to the development branch until explicitly approved for Production.
 
-create schema if not exists private;
+create schema if not exists wolfcastle_private;
 revoke all on schema wolfcastle_private from public, anon, authenticated;
 
 create or replace function wolfcastle_private.advance_expired_game_sessions()
