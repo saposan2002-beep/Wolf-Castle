@@ -292,7 +292,7 @@ values ('f2000000-0000-4000-8000-000000000006',
 
 select public._leave_idle_rooms('f1000000-0000-4000-8000-000000000061');
 
-do $
+do $$
 begin
   if (select phase from public.game_sessions
       where id='f2000000-0000-4000-8000-000000000006') <> 'finished' then
@@ -308,6 +308,6 @@ begin
                   and status='finished') then
     raise exception 'finished room history was not preserved';
   end if;
-end $;
+end $$;
 
 rollback;
