@@ -43,7 +43,8 @@ insert into public.session_players(session_id, user_id, seat_no, alive) values
 
 insert into public.role_catalog(key, faction, name_ar, implemented)
 values ('werewolf', 'wolves', 'مستذئب', true),
-       ('villager', 'village', 'قروي', true)
+       ('villager', 'village', 'قروي', true),
+       ('hunter', 'village', 'صياد', true)
 on conflict (key) do update set faction = excluded.faction;
 
 insert into public.private_player_roles(session_id, user_id, role_key) values
