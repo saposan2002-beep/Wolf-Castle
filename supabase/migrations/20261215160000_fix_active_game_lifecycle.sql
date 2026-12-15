@@ -9,6 +9,10 @@ revoke all on schema wolfcastle_private from public, anon, authenticated;
 alter table public.session_players
   add column if not exists last_seen_at timestamptz;
 
+create index if not exists session_players_heartbeat_idx
+  on public.session_players(session_id, last_seen_at)
+  where last_seen_at is not null;
+
 create or replace function public.game_heartbeat(p_sid uuid)
 returns void
 language plpgsql
