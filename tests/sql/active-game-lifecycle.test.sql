@@ -108,13 +108,59 @@ insert into public.private_player_roles(session_id, user_id, role_key) values
 
 select wolfcastle_private.advance_expired_game_sessions();
 
-do $$
+do $
 begin
   if (select phase from public.game_sessions
       where id='f2000000-0000-4000-8000-000000000002') <> 'day' then
     raise exception 'expired night phase was not advanced by worker';
   end if;
-end $$;
+end $;
+
+-- An expired hunter/avenger decision is timed out, then the paused phase resumes.
+insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
+values ('f1000000-0000-4000-8000-000000000004',
+        'f1000000-0000-4000-8000-000000000041', 'playing', 120, 30, 60, 'none');
+
+insert into public.game_sessions(id, room_id, phase, round_no, phase_ends_at)
+values ('f2000000-0000-4000-8000-000000000004',
+        'f1000000-0000-4000-8000-000000000004', 'night', 1, now() - interval '1 minute');
+
+insert into public.profiles(id, display_name) values
+('f1000000-0000-4000-8000-000000000041', 'Wolf 2'),
+('f1000000-0000-4000-8000-000000000042', 'Villager C'),
+('f1000000-0000-4000-8000-000000000043', 'Villager D'),
+('f1000000-0000-4000-8000-000000000044', 'Hunter');
+
+insert into public.session_players(session_id, user_id, seat_no, alive) values
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000041', 1, true),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000042', 2, true),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000043', 3, true),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000044', 4, false);
+
+insert into public.private_player_roles(session_id, user_id, role_key) values
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000041', 'werewolf'),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000042', 'villager'),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000043', 'villager'),
+('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000044', 'hunter');
+
+insert into public.pending_actions(session_id, user_id, kind, round_no, resolved, created_at)
+values ('f2000000-0000-4000-8000-000000000004',
+        'f1000000-0000-4000-8000-000000000044', 'shot', 1, false, now() - interval '1 minute');
+
+select wolfcastle_private.advance_expired_game_sessions();
+
+do $
+begin
+  if not (select resolved from public.pending_actions
+          where session_id='f2000000-0000-4000-8000-000000000004'
+            and kind='shot') then
+    raise exception 'expired hunter action was not timed out';
+  end if;
+  if (select phase from public.game_sessions
+      where id='f2000000-0000-4000-8000-000000000004') <> 'day' then
+    raise exception 'phase did not resume after hunter timeout';
+  end if;
+end $;
 
 -- Leaving the last player ends the match but preserves its history.
 insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
