@@ -363,6 +363,19 @@ class WolfCastleSocialRepository {
         return client.postgrest.rpc("start_game", RoomIdParams(roomId)).decodeAs<String>()
     }
 
+    /** Find the latest unfinished match for a room so every lobby member can enter it. */
+    suspend fun loadActiveGameSessionForRoom(roomId: String): String? {
+        requireSignedIn()
+        return client.from("game_sessions").select {
+            filter {
+                eq("room_id", roomId)
+                neq("phase", "finished")
+            }
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            limit(1)
+        }.decodeList<GameSessionState>().firstOrNull()?.id
+    }
+
     suspend fun advancePhase(sessionId: String) {
         requireSignedIn()
         client.postgrest.rpc("advance_phase", SessionIdParams(sessionId))
