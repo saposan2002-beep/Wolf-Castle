@@ -89,7 +89,10 @@ jobs:
       - name: Apply game result and seer role reveal migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215100000_game_result_and_seer_role_reveal.sql
 
-      - name: Run game result and seer role reveal assertions
+      - name: Apply secure game result RPC wrappers
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215142705_secure_game_reveal_rpc_wrappers.sql
+
+      - name: Run game result, seer reveal, and RPC privilege assertions
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/game-result-reveal.test.sql
 
       - name: Apply active game lifecycle migration
