@@ -73,17 +73,24 @@ begin
   loop
     begin
       -- Recheck the stale timestamp while updating, so a concurrent heartbeat wins.
-      with stale as (
-        update public.session_players
-        set alive = false
-        where session_id = r.id
-          and alive
-          and last_seen_at < clock_timestamp() - interval '3 minutes'
-        returning user_id
+      with stale as materialized (
+        select sp.user_id
+        from public.session_players sp
+        join public.room_members rm
+          on rm.room_id = r.room_id and rm.user_id = sp.user_id
+        where sp.session_id = r.id
+          and sp.last_seen_at < clock_timestamp() - interval '3 minutes'
+        for update of sp
       )
       select coalesce(array_agg(user_id), '{}'::uuid[])
       into stale_ids
       from stale;
+
+      if cardinality(stale_ids) > 0 then
+        update public.session_players
+        set alive = false
+        where session_id = r.id and user_id = any(stale_ids) and alive;
+      end if;
 
       cancelled_count := 0;
       if cardinality(stale_ids) > 0 then
