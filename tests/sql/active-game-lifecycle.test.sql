@@ -65,7 +65,7 @@ begin
     raise exception 'game heartbeat did not refresh last_seen_at';
   end if;
 end $$;
-select public.leave_game('f2000000-0000-4000-8000-000000000001');
+select public.leave_room('f1000000-0000-4000-8000-000000000001');
 
 do $$
 begin
@@ -265,5 +265,49 @@ begin
     raise exception 'finished game history was deleted';
   end if;
 end $$;
+
+-- A stale one-player game is finished during room creation cleanup.
+insert into public.rooms(id, host_id, status, discussion_seconds, voting_seconds, night_seconds, tie_rule)
+values ('f1000000-0000-4000-8000-000000000006',
+        'f1000000-0000-4000-8000-000000000061', 'playing', 120, 30, 60, 'none');
+
+insert into public.game_sessions(id, room_id, phase, round_no, phase_ends_at)
+values ('f2000000-0000-4000-8000-000000000006',
+        'f1000000-0000-4000-8000-000000000006', 'night', 1, now() - interval '1 minute');
+
+insert into public.profiles(id, display_name)
+values ('f1000000-0000-4000-8000-000000000061', 'Legacy Player');
+
+insert into public.room_members(room_id, user_id, seat_no)
+values ('f1000000-0000-4000-8000-000000000006',
+        'f1000000-0000-4000-8000-000000000061', 1);
+
+insert into public.session_players(session_id, user_id, seat_no, alive)
+values ('f2000000-0000-4000-8000-000000000006',
+        'f1000000-0000-4000-8000-000000000061', 1, true);
+
+insert into public.private_player_roles(session_id, user_id, role_key)
+values ('f2000000-0000-4000-8000-000000000006',
+        'f1000000-0000-4000-8000-000000000061', 'werewolf');
+
+select public._leave_idle_rooms('f1000000-0000-4000-8000-000000000061');
+
+do $
+begin
+  if (select phase from public.game_sessions
+      where id='f2000000-0000-4000-8000-000000000006') <> 'finished' then
+    raise exception 'expired legacy one-player match was not finished';
+  end if;
+  if exists(select 1 from public.room_members
+            where room_id='f1000000-0000-4000-8000-000000000006'
+              and user_id='f1000000-0000-4000-8000-000000000061') then
+    raise exception 'finished match membership was not cleaned before new room';
+  end if;
+  if not exists(select 1 from public.rooms
+                where id='f1000000-0000-4000-8000-000000000006'
+                  and status='finished') then
+    raise exception 'finished room history was not preserved';
+  end if;
+end $;
 
 rollback;
