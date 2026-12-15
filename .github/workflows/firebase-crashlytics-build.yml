@@ -2,12 +2,6 @@ name: Firebase Crashlytics Android Build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - design/foundation-system
-    paths:
-      - "wolf-castle-android/**"
-      - ".github/workflows/firebase-crashlytics-build.yml"
 
 permissions:
   contents: read
