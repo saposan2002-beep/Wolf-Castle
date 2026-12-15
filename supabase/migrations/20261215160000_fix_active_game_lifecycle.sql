@@ -19,7 +19,7 @@ declare
 begin
   -- Process a bounded batch. Row locks plus SKIP LOCKED make concurrent runs safe.
   for r in
-    select gs.id, gs.room_id, gs.phase, gs.round_no
+    select gs.id, gs.room_id, gs.phase, gs.round_no, gs.next_phase
     from public.game_sessions gs
     where gs.phase <> 'finished'
       and gs.phase_ends_at <= clock_timestamp()
@@ -58,19 +58,19 @@ begin
         where session_id = r.id and not resolved and kind = 'tiebreak'
       ) then
         perform public._advance(r.id, false);
-      elsif expired_count > 0 then
+      elsif expired_count > 0 or r.next_phase is not null then
         win := public._check_win(r.id);
         if win is not null then
           perform public._finish(r.id, win);
         else
           select * into room_row from public.rooms where id = r.room_id;
-          if r.phase = 'night' then
+          if coalesce(r.next_phase, case when r.phase = 'night' then 'day' when r.phase = 'vote' then 'night' else null end) = 'day' then
             update public.game_sessions
             set phase = 'day',
                 phase_ends_at = clock_timestamp() + make_interval(secs => room_row.discussion_seconds),
                 next_phase = null
             where id = r.id and phase <> 'finished';
-          elsif r.phase = 'vote' then
+          elsif coalesce(r.next_phase, case when r.phase = 'vote' then 'night' else null end) = 'night' then
             update public.game_sessions
             set round_no = round_no + 1,
                 phase = 'night',
@@ -142,7 +142,9 @@ begin
     raise exception 'أنت لست عضواً في هذه المباراة';
   end if;
 
-  if session_row.phase <> 'finished' then
+  if session_row.phase = 'finished' then
+    update public.rooms set status = 'finished' where id = room_id;
+  else
     update public.session_players
     set alive = false
     where session_id = p_sid and user_id = auth.uid() and alive;
@@ -346,4 +348,4 @@ begin
 end;
 $function$;
 
-revoke all on function public._leave_idle_rooms(uuid) from public, anon;
+revoke all on function public._leave_idle_rooms(uuid) from public, anon, authenticated;
