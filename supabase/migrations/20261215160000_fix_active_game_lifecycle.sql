@@ -4,8 +4,10 @@
 create schema if not exists wolfcastle_private;
 revoke all on schema wolfcastle_private from public, anon, authenticated;
 
+-- Nullable by design: clients older than the heartbeat-capable APK remain compatible
+-- and are not auto-forfeited until they have sent at least one heartbeat.
 alter table public.session_players
-  add column if not exists last_seen_at timestamptz not null default now();
+  add column if not exists last_seen_at timestamptz;
 
 create or replace function public.game_heartbeat(p_sid uuid)
 returns void
