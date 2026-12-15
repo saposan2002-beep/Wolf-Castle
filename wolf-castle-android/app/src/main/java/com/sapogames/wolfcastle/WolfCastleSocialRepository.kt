@@ -287,6 +287,11 @@ class WolfCastleSocialRepository {
         client.postgrest.rpc("leave_game", SessionIdParams(sessionId))
     }
 
+    suspend fun heartbeatGame(sessionId: String) {
+        requireSignedIn()
+        client.postgrest.rpc("game_heartbeat", SessionIdParams(sessionId))
+    }
+
     suspend fun sendRoomInvite(roomId: String, friendId: String): String {
         requireSignedIn()
         return client.postgrest.rpc(
