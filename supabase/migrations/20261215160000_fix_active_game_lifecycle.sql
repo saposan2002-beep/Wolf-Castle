@@ -169,6 +169,30 @@ begin
         end if;
       end if;
 
+      -- Do not leave orphaned or malformed sessions permanently active.
+      select * into room_row from public.rooms where id = r.room_id;
+      if not found
+         or room_row.discussion_seconds is null
+         or room_row.voting_seconds is null
+         or room_row.night_seconds is null then
+        update public.pending_actions
+        set resolved = true
+        where session_id = r.id and not resolved;
+        update public.game_sessions
+        set phase = 'finished',
+            winner = 'none',
+            winner_users = '{}'::uuid[],
+            phase_ends_at = clock_timestamp(),
+            next_phase = null
+        where id = r.id and phase <> 'finished';
+        update public.rooms set status = 'finished' where id = r.room_id;
+        insert into public.game_events(session_id, round_no, kind, message)
+        values (r.id, r.round_no, 'system_end',
+                'تم إنهاء المباراة تلقائياً بسبب غياب إعدادات الغرفة.');
+        processed := processed + 1;
+        continue;
+      end if;
+
       -- A stale player may be removed before the current phase deadline.
       if r.phase_ends_at > clock_timestamp() then
         processed := processed + 1;
