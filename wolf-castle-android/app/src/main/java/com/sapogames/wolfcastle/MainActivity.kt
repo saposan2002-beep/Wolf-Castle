@@ -1692,7 +1692,10 @@ private fun GameSessionScreen(
     )
 
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        // RoomsScreen already lives inside the parent screen scroll container.
+        // Do not nest another verticalScroll here: Compose measures the child
+        // with unbounded height and throws when the match screen is opened.
+        Modifier.fillMaxWidth().padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("قلعة الذئب", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
