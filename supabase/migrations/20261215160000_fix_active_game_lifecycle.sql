@@ -24,7 +24,11 @@ begin
   where sp.session_id = p_sid
     and sp.user_id = auth.uid()
     and gs.id = sp.session_id
-    and gs.phase <> 'finished';
+    and gs.phase <> 'finished'
+    and exists (
+      select 1 from public.room_members rm
+      where rm.room_id = gs.room_id and rm.user_id = auth.uid()
+    );
 
   if not found then
     raise exception 'المباراة غير متاحة أو لم تعد عضواً فيها';
