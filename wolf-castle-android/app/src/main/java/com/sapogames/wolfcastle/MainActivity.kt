@@ -738,6 +738,14 @@ private fun RoomsScreen(
         }
         while (true) {
             try {
+                // start_game creates one shared session for all room members.
+                // Poll it from every device so non-host players leave the lobby too.
+                val runningSessionId = repository.loadActiveGameSessionForRoom(roomId)
+                if (runningSessionId != null) {
+                    CrashDiagnostics.record(diagnosticContext, "LOBBY detected active game; roomId=$roomId sessionId=$runningSessionId")
+                    activeGameSessionId = runningSessionId
+                    return@LaunchedEffect
+                }
                 val members = repository.loadRoomMembers(roomId)
                 lobbyMembers = members
                 lobbyProfiles = repository.findPlayersByIds(members.map { it.userId }).associateBy { it.id }
