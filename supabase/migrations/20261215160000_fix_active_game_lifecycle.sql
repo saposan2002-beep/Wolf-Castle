@@ -109,7 +109,7 @@ security definer
 set search_path = public
 as $function$
 declare
-  room_id uuid;
+  v_room_id uuid;
   session_row public.game_sessions%rowtype;
   alive_count integer;
   win text;
@@ -120,16 +120,16 @@ begin
     raise exception 'يجب تسجيل الدخول أولاً';
   end if;
 
-  select gs.room_id into room_id
+  select gs.room_id into v_room_id
   from public.game_sessions gs
   where gs.id = p_sid;
 
-  if room_id is null then
+  if v_room_id is null then
     raise exception 'المباراة غير متاحة';
   end if;
 
   -- Lock room then session, matching the room-membership RPC lock order.
-  perform 1 from public.rooms where id = room_id for update;
+  perform 1 from public.rooms where id = v_room_id for update;
   select * into session_row
   from public.game_sessions
   where id = p_sid
@@ -143,7 +143,7 @@ begin
   end if;
 
   if session_row.phase = 'finished' then
-    update public.rooms set status = 'finished' where id = room_id;
+    update public.rooms set status = 'finished' where id = v_room_id;
   else
     update public.session_players
     set alive = false
@@ -189,7 +189,7 @@ begin
 
   -- Keep the match/session history. Only detach this user from the room.
   delete from public.room_members
-  where room_members.room_id = room_id
+  where room_members.room_id = v_room_id
     and room_members.user_id = auth.uid();
 
   select user_id into next_host
