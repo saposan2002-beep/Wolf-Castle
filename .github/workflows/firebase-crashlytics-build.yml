@@ -1,5 +1,6 @@
 name: Firebase Crashlytics Android Build
 
+# Re-run the Android build after refreshing the Firebase app configuration.
 on:
   push:
     branches:
