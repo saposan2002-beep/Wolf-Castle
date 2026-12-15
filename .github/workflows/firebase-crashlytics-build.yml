@@ -1,0 +1,60 @@
+name: Firebase Crashlytics Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - design/foundation-system
+    paths:
+      - "wolf-castle-android/**"
+      - ".github/workflows/firebase-crashlytics-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Firebase configuration secret
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_GOOGLE_SERVICES_JSON"
+          mkdir -p wolf-castle-android/app
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > wolf-castle-android/app/google-services.json
+          test -s wolf-castle-android/app/google-services.json
+          python3 -m json.tool wolf-castle-android/app/google-services.json > /dev/null
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build and test Android app
+        working-directory: wolf-castle-android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wolf-castle-firebase-debug-apk
+          path: wolf-castle-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
