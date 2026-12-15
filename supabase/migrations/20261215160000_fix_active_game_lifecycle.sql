@@ -194,14 +194,14 @@ begin
 
   select user_id into next_host
   from public.room_members
-  where room_members.room_id = room_id
+  where room_members.room_id = v_room_id
   order by seat_no nulls last, user_id
   limit 1;
 
   if next_host is not null then
     update public.rooms
     set host_id = next_host
-    where id = room_id and host_id = auth.uid();
+    where id = v_room_id and host_id = auth.uid();
   end if;
 end;
 $function$;
